@@ -15,6 +15,7 @@ const allowed = [
   /^favicon\.svg$/,
   /^assets\/[\w.-]+\.(js|css|woff2?)$/,
   /^data\/(manifest|series-index|picks|model|backtest)\.json$/,
+  /^data\/tendencies\.json$/,
   /^data\/\d+\.json$/,
   /^data\/notes\/\d+\.json$/,
 ]

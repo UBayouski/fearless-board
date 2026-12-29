@@ -94,7 +94,7 @@ export function buildPlannedSeries(input: PlannedSeriesInput): SeriesDraft {
   return {
     seriesId: 'planned',
     event: 'Planned series',
-    stage: 'Planning',
+    stage: '',
     scheduledStart: asOf,
     teamIds,
     games,

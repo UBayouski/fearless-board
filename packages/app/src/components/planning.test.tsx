@@ -10,15 +10,17 @@ import {
   type DraftSession,
   type PlannedGameInput,
   type SeriesIndexEntry,
+  type TeamTendencies,
 } from '@fearless-board/shared'
 import { parseHash, setPlanHash } from '../route'
 import { planningSetupData } from '../planningSetup'
 import { UiContext } from '../ui'
 import { PlanSetup, type PlannedSetup } from './PlanSetup'
 import { PlannedBoard } from './PlannedBoard'
+import { PrepSheet } from './PrepSheet'
 import { SeriesBoard } from './SeriesBoard'
 import { SeriesPicker } from './SeriesPicker'
-import { championMap, model, picks, playerMap, playerRole, teamMap } from './boardFixture'
+import { championMap, draft as fixtureDraft, model, picks, playerMap, playerRole, teamMap } from './boardFixture'
 import { plannedGamesStorageKey } from '../planningStorage'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -137,6 +139,63 @@ function provider(child: React.ReactNode) {
   }, child)
 }
 
+function prepPlan() {
+  const plan = gamePlan(fixtureDraft, 3, picks, model, playerRole)
+  plan.leverage.set('tA', {
+    leverage: [{
+      championId: 'c6',
+      threatFromOpponent: 0.3126,
+      threatFromOwn: 0.2362,
+      leverage: 0.0764,
+      opponentHits: [{ playerId: 'p6', playerName: 'Player Six', probability: 0.3126 }],
+      ownHits: [],
+    }],
+    denial: [{
+      championId: 'c7',
+      ownPlayerId: 'p1',
+      ownPlayerName: 'Player One',
+      ownProbability: 0.42,
+      gamesPlayed: 4,
+      threatFromOpponent: 0.27,
+      opponentHits: [{ playerId: 'p6', playerName: 'Player Six', probability: 0.27 }],
+    }],
+  })
+  return plan
+}
+
+const tendenciesFixture: Record<string, TeamTendencies> = {
+  tB: {
+    games: 12,
+    skipped: 1,
+    from: '2024-12-01T00:00:00Z',
+    to: '2025-01-20T00:00:00Z',
+    window: '180d',
+    phase1Bans: [{ championId: 'c5', count: 6 }],
+    phase2Bans: [{ championId: 'c6', count: 4 }],
+    firstPicks: {
+      whenFirst: { games: 7, champions: [{ championId: 'c7', count: 3 }] },
+      whenSecond: { games: 5, champions: [{ championId: 'c8', count: 2 }] },
+    },
+    byGame: [
+      { game: 1, games: 5, bans: [{ championId: 'c5', count: 3 }], firstPicks: [{ championId: 'c7', count: 2 }], newPicks: { count: 10, of: 25 } },
+      { game: 2, games: 4, bans: [{ championId: 'c6', count: 2 }], firstPicks: [{ championId: 'c8', count: 2 }], newPicks: { count: 8, of: 20 } },
+      { game: '3-5', games: 3, bans: [{ championId: 'c9', count: 2 }], firstPicks: [{ championId: 'c10', count: 1 }], newPicks: { count: 9, of: 30 } },
+    ],
+  },
+}
+
+function prepSheet(plan = prepPlan()) {
+  return provider(React.createElement(PrepSheet, {
+    draft: fixtureDraft,
+    plan,
+    gameNumber: 3,
+    teamId: 'tA',
+    asOf: setup.asOf,
+    tendencies: tendenciesFixture,
+    onClose: () => {},
+  }))
+}
+
 describe('Planning setup and route', () => {
   it('uses the next day after the latest data and puts recent role players first', async () => {
     expect(planningData.asOf).toBe('2025-01-21')
@@ -156,6 +215,21 @@ describe('Planning setup and route', () => {
     expect(container.querySelector<HTMLSelectElement>('[aria-label="Team Beta top player"]')?.options[1].value).toBe('p6')
     expect(document.activeElement).toBe(container.querySelector('[aria-label="Team A"]'))
     expect(container.querySelector('button[type="submit"]')?.textContent).toBe('Start planning')
+  })
+
+  it('defaults to Cloud9 and the opponent from its latest listed series', () => {
+    const cloud9 = { id: '47351', name: 'Cloud9 Kia' }
+    const teams = new Map(teamMap)
+      .set(cloud9.id, cloud9)
+      .set('tC', { id: 'tC', name: 'Team Charlie' })
+      .set('tD', { id: 'tD', name: 'Team Delta' })
+    const series: SeriesIndexEntry[] = [
+      { ...index[0]!, seriesId: 'cloud9-old', scheduledStart: '2025-01-18T12:00:00Z', teamIds: [cloud9.id, 'tB'] },
+      { ...index[0]!, seriesId: 'cloud9-latest', scheduledStart: '2025-01-20T12:00:00Z', teamIds: [cloud9.id, 'tA'] },
+      { ...index[0]!, seriesId: 'latest-overall', scheduledStart: '2025-01-21T12:00:00Z', teamIds: ['tC', 'tD'] },
+    ]
+
+    expect(planningSetupData(series, teams, playerMap, picks).defaultTeams).toEqual([cloud9.id, 'tA'])
   })
 
   it('rejects duplicate players across the two role-ordered rosters', async () => {
@@ -203,6 +277,86 @@ describe('Planning setup and route', () => {
 })
 
 describe('Planned board', () => {
+  it('does not repeat Planning in the planned series title', async () => {
+    const draft = planningDraft()
+    const container = await render(provider(React.createElement(SeriesBoard, {
+      draft,
+      planFor: gameNumber => gamePlan(draft, gameNumber, picks, model, playerRole),
+      playerMap,
+      selectedGame: null,
+      onSelectGame: () => {},
+      planned: true,
+      plannedAsOf: setup.asOf,
+    })))
+
+    expect(container.querySelector('.details')?.textContent).toBe('Planned series, game 1')
+    expect(container.querySelector('.planned-label')?.textContent).toBe(`Planned series, data up to ${setup.asOf}`)
+  })
+
+  it('renders every prep sheet block from the current plan and tendencies', async () => {
+    const plan = prepPlan()
+    const container = await render(provider(React.createElement(SeriesBoard, {
+      draft: fixtureDraft,
+      planFor: () => plan,
+      playerMap,
+      selectedGame: null,
+      onSelectGame: () => {},
+      planned: true,
+      plannedAsOf: setup.asOf,
+      plannedTendencies: tendenciesFixture,
+    })))
+    await act(async () => {
+      [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Prep sheet')?.click()
+    })
+    const text = container.textContent ?? ''
+
+    for (const heading of [
+      'Test',
+      'Burned champions by game',
+      'Team Beta player forecasts',
+      'Bans to consider for Team Alpha',
+      'Picks that also deny',
+      'Team Beta habits',
+    ]) expect(text).toContain(heading)
+    expect(text).toContain('Game 1: Team Alpha — Champion Three')
+    expect(text).toContain('Team Beta — Champion Four')
+    expect(text).toContain('Player Six (top):')
+    expect(text).toContain('Champion Six +7 points')
+    expect(text).toContain('Phase 1 bans (12 games): Champion Five 6 of 12')
+    expect(container.querySelectorAll('.prep-sheet img')).toHaveLength(0)
+  })
+
+  it('copies the named prep sheet blocks as text, including the selected ban rows', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    const container = await render(prepSheet())
+
+    await act(async () => {
+      [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Copy as text')?.click()
+      await Promise.resolve()
+    })
+
+    expect(writeText).toHaveBeenCalledOnce()
+    expect(writeText.mock.calls[0]?.[0]).toContain('Bans to consider for Team Alpha\nChampion Six +7 points')
+    expect(container.textContent).toContain('Prep sheet copied.')
+  })
+
+  it('selects the rendered prep sheet when clipboard access is refused', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error('Permission denied')) },
+    })
+    const container = await render(prepSheet())
+
+    await act(async () => {
+      [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Copy as text')?.click()
+      await Promise.resolve()
+    })
+
+    expect(window.getSelection()?.toString()).toContain('Champion Six +7 points')
+    expect(container.textContent).toContain('Prep sheet selected. Copy it with your keyboard.')
+  })
+
   it('records a complete practice draft, opens the next game, burns picks, and focuses its first control', async () => {
     const game = recordedGame()
     const recorded = vi.fn()

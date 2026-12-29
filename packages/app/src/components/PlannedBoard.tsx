@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { buildPlannedSeries, gamePlan, type PickModel, type PlannedGameInput, type Role } from '@fearless-board/shared'
-import type { Load, PlanFor } from '../data'
+import { buildPlannedSeries, gamePlan, type PickModel, type PlannedGameInput, type Role, type TeamTendencies } from '@fearless-board/shared'
+import { dataUrl, type Load, type PlanFor } from '../data'
 import { plannedGamesStorageKey } from '../planningStorage'
 import type { PlannedSetup } from './PlanSetup'
 import { SeriesBoard } from './SeriesBoard'
@@ -49,8 +49,26 @@ export function PlannedBoard({
   const key = useMemo(() => plannedGamesStorageKey(setup), [setup])
   const [playedGames, setPlayedGames] = useState<PlannedGameInput[]>(() => readGames(key))
   const [focusNextGame, setFocusNextGame] = useState(false)
+  const [tendencies, setTendencies] = useState<Record<string, TeamTendencies>>({})
   const playerRole = useMemo(() => new Map<string, Role | null>([...load.playerMap].map(([id, player]) => [id, player.role])), [load.playerMap])
   const playerNames = useMemo(() => Object.fromEntries([...load.playerMap].map(([id, player]) => [id, player.name])), [load.playerMap])
+
+  useEffect(() => {
+    let active = true
+    void (async () => {
+      try {
+        const response = await fetch(dataUrl('tendencies.json'))
+        if (!response.ok) return
+        const value: unknown = await response.json()
+        if (active && value !== null && typeof value === 'object' && !Array.isArray(value)) {
+          setTendencies(value as Record<string, TeamTendencies>)
+        }
+      } catch {
+        // The rest of the planning board works when the optional history file is unavailable.
+      }
+    })()
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     try {
@@ -114,6 +132,7 @@ export function PlannedBoard({
       onSelectGame={() => {}}
       planned
       plannedAsOf={setup.asOf}
+      plannedTendencies={tendencies}
       plannedComplete={complete}
       plannedGamesPlayed={playedGames.length}
       onRecordGame={recordGame}

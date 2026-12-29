@@ -79,6 +79,7 @@ it('opens a planned hash without fetching a historical series or its notes', asy
   expect(loadSeries).not.toHaveBeenCalled()
   expect(requests.some(url => url.includes('historical-series.json'))).toBe(false)
   expect(requests.some(url => url.includes('/notes/'))).toBe(false)
+  expect(requests.some(url => url.endsWith('/tendencies.json'))).toBe(true)
   expect(buildPlanFor).toHaveBeenCalled()
   expect(dataUrl).toHaveBeenCalled()
 })

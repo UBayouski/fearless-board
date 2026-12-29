@@ -44,7 +44,13 @@ export function planningSetupData(
   const mostRecentTeams = [...latestByTeam.entries()]
     .sort((a, b) => b[1].scheduledStart.localeCompare(a[1].scheduledStart) || a[0].localeCompare(b[0]))
     .map(([teamId]) => teamId)
-  const defaultTeams = mostRecentTeams.length >= 2 ? [mostRecentTeams[0], mostRecentTeams.find(id => id !== mostRecentTeams[0])!] as [string, string] : null
+  const fallbackTeams = mostRecentTeams.length >= 2 ? [mostRecentTeams[0], mostRecentTeams.find(id => id !== mostRecentTeams[0])!] as [string, string] : null
+  const cloud9Id = '47351'
+  const cloud9Latest = latestByTeam.get(cloud9Id)
+  const cloud9Opponent = cloud9Latest?.teamIds.find(id => id !== cloud9Id)
+  const defaultTeams = teams.some(team => team.id === cloud9Id) && cloud9Opponent
+    ? [cloud9Id, cloud9Opponent] as [string, string]
+    : fallbackTeams
 
   const playersByRole = Object.fromEntries(ROLES.map(role => [
     role,

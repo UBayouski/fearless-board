@@ -5,6 +5,7 @@ import { pctText, ROLES, useUi } from '../ui'
 import { ChampIcon, ChampName } from './ChampIcon'
 import { ChampionSearch } from './ChampionSearch'
 import type { BoardView } from './Header'
+import { selectBanAdvice, selectDenialAdvice } from './railAdvice'
 
 /** A model id as a name: "gemini-3.8-flash" becomes "Gemini 3.8 Flash". */
 function modelName(raw: string): string {
@@ -62,10 +63,8 @@ export function Rail({
   const cost = useMemo(() => (costChampion ? pickCost(plan, costChampion) : null), [plan, costChampion])
 
   // A ban is worth listing when the opponent's chance is clearly above the own team's
-  const bans = (advice?.leverage ?? [])
-    .filter(e => banGapPoints(e.threatFromOpponent, e.threatFromOwn) > 2)
-    .slice(0, banTurn ? BANS_ON_BAN_TURN : BANS_SHOWN)
-  const denial = (advice?.denial ?? []).slice(0, 3)
+  const bans = advice ? selectBanAdvice(plan, team, banTurn ? BANS_ON_BAN_TURN : BANS_SHOWN) : []
+  const denial = advice ? selectDenialAdvice(plan, team) : []
 
   const banRows = (
     <section>

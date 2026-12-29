@@ -67,12 +67,20 @@ test('check passes on the cleaned folder', (t) => {
   assert.match(check.stdout, /Site build checks passed/)
 })
 
+test('check allows the generated tendencies file', (t) => {
+  const site = buildSite(t)
+  writeJson(site, 'data/tendencies.json', { red: { games: 12 }, blue: { games: 10 } })
+  const check = run('check-site.mjs', site)
+  assert.equal(check.status, 0, check.stderr)
+})
+
 for (const [problem, file, change] of [
   ['extra CSV', 'data/extra.csv', (site, file) => writeFileSync(join(site, file), 'a,b')],
   ['environment file', '.env', (site, file) => writeFileSync(join(site, file), 'MODE=test')],
   ['missing indexed series', 'data/202.json', (site, file) => rmSync(join(site, file))],
   ['key-like text in a script', 'assets/app.js', (site, file) => writeFileSync(join(site, file), `const fake = "AIza${'x'.repeat(30)}"`)],
   ['incorrect note count', 'data/manifest.json', (site, file) => writeJson(site, file, { notes: { count: 5 } })],
+  ['similarly named tendencies file', 'data/tendencies-extra.json', (site, file) => writeJson(site, file, {})],
 ]) {
   test(`check rejects ${problem} and names ${file}`, (t) => {
     const site = buildSite(t)

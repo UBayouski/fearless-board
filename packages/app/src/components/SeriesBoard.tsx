@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import type { DraftActionInput, GameDraft, GamePlanPlayer, PlannedGameInput, PlayerRef, SeriesDraft, WrittenNote } from '@fearless-board/shared'
+import type { DraftActionInput, GameDraft, GamePlanPlayer, PlannedGameInput, PlayerRef, SeriesDraft, TeamTendencies, WrittenNote } from '@fearless-board/shared'
 import { DRAFT_ORDER, conditionLikelihoods, seriesOutlook } from '@fearless-board/shared'
 import { draftReducer, actingTeam, liveGamePlan, firstTeamOfGame, type DraftSession, type DraftEvent, type DraftContext } from '@fearless-board/shared'
 import type { PlanFor } from '../data'
@@ -8,6 +8,7 @@ import { BurnTrack, Scoreboard, type BoardView } from './Header'
 import { Board, DraftLane, PlanningLane, ResultLane, TableLane, type RevealedPick, type Row } from './Lanes'
 import { Rail } from './Rail'
 import { DraftStrip } from './DraftStrip'
+import { PrepSheet } from './PrepSheet'
 import './board.css'
 
 function createInitialSession(draft: SeriesDraft, game: GameDraft): DraftSession {
@@ -32,6 +33,7 @@ export function SeriesBoard({
   initialRevealed,
   planned = false,
   plannedAsOf,
+  plannedTendencies = {},
   plannedComplete = false,
   plannedGamesPlayed = 0,
   onRecordGame,
@@ -54,6 +56,7 @@ export function SeriesBoard({
   initialRevealed?: boolean
   planned?: boolean
   plannedAsOf?: string
+  plannedTendencies?: Record<string, TeamTendencies>
   plannedComplete?: boolean
   plannedGamesPlayed?: number
   onRecordGame?: (game: PlannedGameInput) => void
@@ -71,6 +74,7 @@ export function SeriesBoard({
   const [costChampion, setCostChampion] = useState<string | null>(initialCostChampion ?? null)
   const [activeRole, setActiveRole] = useState<Row>('top')
   const [compareOpen, setCompareOpen] = useState(false)
+  const [prepSheetOpen, setPrepSheetOpen] = useState(false)
 
   const currentGame = draft.games.find(g => g.gameNumber === gameNumber)
 
@@ -319,6 +323,7 @@ export function SeriesBoard({
             {!planned && <button type="button" className="primary" onClick={revealGame}>Reveal game {gameNumber}</button>}
           </>
         )}
+        {planned && <button type="button" className="ghost" onClick={() => setPrepSheetOpen(true)}>Prep sheet</button>}
         {view === 'draft' && <p className="guide">Enter bans and picks. The board recomputes after each one.</p>}
         {planned && plannedGamesPlayed > 0 && onRemoveLastGame && (
           <button type="button" className="ghost" onClick={onRemoveLastGame}>Remove last game</button>
@@ -450,7 +455,7 @@ export function SeriesBoard({
           <Rail
             plan={usedPlan}
             teamIds={draft.teamIds}
-            tendencies={draft.tendencies}
+            tendencies={planned ? plannedTendencies : draft.tendencies}
             team={railTeam}
             onTeam={setPerspective}
             view={view}
@@ -464,6 +469,17 @@ export function SeriesBoard({
             unavailable={unavailable}
           />
         </div>
+      )}
+      {prepSheetOpen && plannedAsOf && (
+        <PrepSheet
+          draft={draft}
+          plan={usedPlan}
+          gameNumber={gameNumber}
+          teamId={railTeam}
+          asOf={plannedAsOf}
+          tendencies={plannedTendencies}
+          onClose={() => setPrepSheetOpen(false)}
+        />
       )}
     </div>
   )

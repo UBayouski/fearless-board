@@ -3,7 +3,7 @@
 import { existsSync, writeFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
-import type { SeriesDraft, GameDraft, PlayerPick, Side, DraftAction, Manifest, SeriesIndexEntry, CompactPicks, Role, PickRow, CalibrationBin } from '@fearless-board/shared'
+import type { SeriesDraft, GameDraft, PlayerPick, Side, DraftAction, Manifest, SeriesIndexEntry, CompactPicks, Role, PickRow, CalibrationBin, TeamTendencies } from '@fearless-board/shared'
 import { backtest, burnedChampions, calibrateModel, pickFeatures, roleContextAsOf, teamTendencies } from '@fearless-board/shared'
 import { championIcon, DDRAGON_VERSION } from './championIcon.ts'
 import { printModelGroups, trainAndEvaluate } from './model.ts'
@@ -836,6 +836,17 @@ for (const draft of drafts) {
   const file = resolve(outputDir, `${draft.seriesId}.json`)
   writeFileSync(file, JSON.stringify(draft))
 }
+
+const latestStart = drafts.reduce((latest, draft) => draft.scheduledStart > latest ? draft.scheduledStart : latest, '')
+const tendenciesAsOf = latestStart ? new Date(latestStart) : new Date(0)
+tendenciesAsOf.setUTCHours(0, 0, 0, 0)
+tendenciesAsOf.setUTCDate(tendenciesAsOf.getUTCDate() + 1)
+const tendenciesBefore = tendenciesAsOf.toISOString().slice(0, 10)
+const teamTendenciesById: Record<string, TeamTendencies> = {}
+for (const teamId of new Set(drafts.flatMap(draft => draft.teamIds))) {
+  teamTendenciesById[teamId] = teamTendencies(drafts, teamId, { before: tendenciesBefore })
+}
+writeFileSync(resolve(outputDir, 'tendencies.json'), JSON.stringify(teamTendenciesById))
 
 // Run backtests (extracted to backtests.ts)
 const { leverageResult, liveDraftResult, lookAheadResult } = runBacktests(drafts, allPicks, playerRole, splitDate, training)
