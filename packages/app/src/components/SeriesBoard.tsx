@@ -374,6 +374,7 @@ export function SeriesBoard({
           <Rail
             plan={usedPlan}
             teamIds={draft.teamIds}
+            tendencies={draft.tendencies}
             team={railTeam}
             onTeam={setPerspective}
             view={view}

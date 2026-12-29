@@ -126,7 +126,7 @@ button.tile:hover { border-color: var(--blue); }
 .burnt .chip img { width: 22px; height: 22px; border-radius: 3px 0 0 0; }
 .burnt small { color: var(--muted); font-size: 12px; margin: 0 4px; }
 
-.tile.off img { filter: grayscale(1); opacity: .45; }
+.tile.off img, .habit-champion.burned img { filter: grayscale(1); opacity: .45; }
 .tile.off, .tile.off.lead { border-color: var(--line); border-width: 1px; }
 /* Comparison table: the real pick is the large tile next to the role, the five forecasts follow */
 .row.table { padding-top: 18px; }
@@ -210,6 +210,24 @@ details.more p b { color: var(--ink); }
 .opt .nm { font-weight: 600; }
 .opt .gap { font: 700 22px/1 var(--display); grid-row: span 2; }
 .opt .why { font-size: 13px; color: var(--muted); }
+.habit-range, .habit-games small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.rail .habit-block + .habit-block { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rail .habit-block h4, .habit-games caption { text-align: left; margin: 0 0 6px; font: 700 16px/1.1 var(--display); }
+.rail .habit-splits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rail .habit-splits h5 { margin: 0 0 4px; font-size: 12px; }
+.rail .habit-champions { list-style: none; margin: 0; padding: 0; }
+.rail .habit-champion { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; min-width: 0; }
+.rail .habit-champion + .habit-champion { margin-top: 5px; }
+.rail .habit-champion img { width: 20px; height: 20px; flex: none; border-radius: 3px; }
+.rail .habit-name { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.rail .habit-count { flex: 1 0 100%; color: var(--muted); font-size: 11px; }
+.rail .habit-champion.burned .habit-name { color: var(--muted); text-decoration: line-through; }
+.rail .habit-games { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11px; }
+.rail .habit-games th, .rail .habit-games td { padding: 5px 2px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.rail .habit-games thead th { color: var(--muted); font-size: 10px; }
+.rail .habit-games th:first-child { width: 56px; }
+.rail .habit-games thead th:last-child { width: 48px; }
+.rail .habit-new-picks { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 
 .foot { color: var(--muted); font-size: 12px; margin-top: 18px; max-width: 90ch; }
 .foot p { margin: 0 0 4px; }

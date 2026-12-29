@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { GamePlan, WrittenNote } from '@fearless-board/shared'
+import type { ChampionTendency, GamePlan, TeamTendencies, WrittenNote } from '@fearless-board/shared'
 import { banGapPoints, pickCost, seriesOutlook } from '@fearless-board/shared'
 import { pctText, ROLES, useUi } from '../ui'
 import { ChampIcon, ChampName } from './ChampIcon'
@@ -17,11 +17,12 @@ const BANS_ON_BAN_TURN = 6
 
 /**
  * The side column: advice for one team. The planning-team switch, the pre-game note, bans to consider,
- * picks that also deny, and two folded sections: the series outlook and what a pick costs.
+ * picks that also deny, pick cost, series outlook, and the opponent's draft history when available.
  */
 export function Rail({
   plan,
   teamIds,
+  tendencies,
   team,
   onTeam,
   view,
@@ -37,6 +38,7 @@ export function Rail({
   /** The plan the advice is read from: the live plan during a practice draft. */
   plan: GamePlan
   teamIds: [string, string]
+  tendencies?: Record<string, TeamTendencies>
   /** The team the column advises. */
   team: string
   onTeam: (teamId: string) => void
@@ -54,6 +56,8 @@ export function Rail({
   const { teamMap, championMap } = useUi()
   const name = (teamId: string) => teamMap.get(teamId)?.name ?? teamId
   const advice = plan.leverage.get(team)
+  const opponent = teamIds.find(teamId => teamId !== team)
+  const habits = opponent ? tendencies?.[opponent] : undefined
   const outlook = useMemo(() => seriesOutlook(plan), [plan])
   const cost = useMemo(() => (costChampion ? pickCost(plan, costChampion) : null), [plan, costChampion])
 
@@ -182,6 +186,88 @@ export function Rail({
           })}
         </details>
       </section>
+
+      {habits && opponent && <OpponentHabits name={name(opponent)} habits={habits} burned={plan.burned} />}
     </aside>
+  )
+}
+
+function OpponentHabits({ name, habits, burned }: { name: string; habits: TeamTendencies; burned: Set<string> }) {
+  const list = (entries: ChampionTendency[], games: number) => <HabitChampionList entries={entries} games={games} burned={burned} />
+  const latePicks = habits.byGame[2].newPicks
+  return (
+    <section className="habits">
+      <details className="fold">
+        <summary>
+          {name} habits
+          <span className="habit-range">{habits.games} games{habits.from && habits.to && `, ${habits.from.slice(0, 10)}–${habits.to.slice(0, 10)}`}</span>
+        </summary>
+        {habits.games < 5 ? <p className="soft">Too few earlier games to show habits.</p> : (
+          <>
+            <div className="habit-block">
+              <h4>Bans they repeat</h4>
+              <div className="habit-splits">
+                <div>
+                  <h5>Phase 1 bans</h5>
+                  {list(habits.phase1Bans, habits.games)}
+                </div>
+                <div>
+                  <h5>Phase 2 bans</h5>
+                  {list(habits.phase2Bans, habits.games)}
+                </div>
+              </div>
+            </div>
+            <div className="habit-block">
+              <h4>Their first pick</h4>
+              <div className="habit-splits">
+                <div>
+                  <h5>Acting first</h5>
+                  {list(habits.firstPicks.whenFirst.champions, habits.firstPicks.whenFirst.games)}
+                </div>
+                <div>
+                  <h5>Acting second</h5>
+                  {list(habits.firstPicks.whenSecond.champions, habits.firstPicks.whenSecond.games)}
+                </div>
+              </div>
+            </div>
+            <div className="habit-block">
+              <table className="habit-games">
+                <caption>By game</caption>
+                <thead><tr><th>Game</th><th>Top bans</th><th>Top first picks</th><th>New picks</th></tr></thead>
+                <tbody>
+                  {habits.byGame.map(bucket => (
+                    <tr key={bucket.game}>
+                      <th scope="row">{bucket.game === '3-5' ? 'Games 3–5' : `Game ${bucket.game}`}<small>{bucket.games} games</small></th>
+                      <td>{list(bucket.bans, bucket.games)}</td>
+                      <td>{list(bucket.firstPicks, bucket.games)}</td>
+                      <td>{bucket.newPicks.count} of {bucket.newPicks.of} picks</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="habit-new-picks">In games 3–5, {latePicks.count} of {latePicks.of} picks were champions the player had never picked before.</p>
+            </div>
+          </>
+        )}
+      </details>
+    </section>
+  )
+}
+
+function HabitChampionList({ entries, games, burned }: { entries: ChampionTendency[]; games: number; burned: Set<string> }) {
+  if (entries.length === 0) return <span className="soft">—</span>
+  return (
+    <ul className="habit-champions">
+      {entries.map(entry => {
+        const isBurned = burned.has(entry.championId)
+        return (
+          <li key={entry.championId} className={`habit-champion${isBurned ? ' burned' : ''}`}>
+            <ChampIcon id={entry.championId} />
+            <span className="habit-name"><ChampName id={entry.championId} />{isBurned && <span className="sr">, burned</span>}</span>
+            <span className="habit-count">{entry.count} of {games} games</span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

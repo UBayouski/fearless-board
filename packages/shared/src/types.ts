@@ -40,6 +40,42 @@ export interface GameDraft {
   picks: PlayerPick[]
 }
 
+export interface ChampionTendency {
+  championId: string
+  count: number
+}
+
+export interface FirstPickTendencies {
+  games: number
+  champions: ChampionTendency[]
+}
+
+export interface GameTendencies {
+  games: number
+  bans: ChampionTendency[]
+  firstPicks: ChampionTendency[]
+  newPicks: { count: number; of: number }
+}
+
+export interface TeamTendencies {
+  games: number
+  skipped: number
+  from: string | null
+  to: string | null
+  window: '180d' | 'all'
+  phase1Bans: ChampionTendency[]
+  phase2Bans: ChampionTendency[]
+  firstPicks: {
+    whenFirst: FirstPickTendencies
+    whenSecond: FirstPickTendencies
+  }
+  byGame: [
+    { game: 1 } & GameTendencies,
+    { game: 2 } & GameTendencies,
+    { game: '3-5' } & GameTendencies,
+  ]
+}
+
 export interface SeriesDraft {
   seriesId: string
   event: string
@@ -51,6 +87,8 @@ export interface SeriesDraft {
   roleCounts?: Record<string, { total45: number; totalAll: number; champions: Record<string, [number, number]> }>
   /** Champion IDs seen in any series before this one. */
   championsSeen?: string[]
+  /** Team draft tendencies computed only from earlier series. */
+  tendencies?: Record<string, TeamTendencies>
 }
 
 export type Role = 'top' | 'jungle' | 'mid' | 'bot' | 'support'

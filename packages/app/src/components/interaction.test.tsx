@@ -8,7 +8,7 @@ import { ChampIcon } from './ChampIcon'
 import { SeriesPicker } from './SeriesPicker'
 import { HeaderSwitches } from './HeaderSwitches'
 import { type ChampionRef, type DraftEvent, type SeriesIndexEntry } from '@fearless-board/shared'
-import { board, leveragePlanFor, secondTeamOpenerDraft, sessionAfter, teamMap } from './boardFixture'
+import { board, habitsDraft, leveragePlanFor, secondTeamOpenerDraft, sessionAfter, teamMap } from './boardFixture'
 
 // Tell React that updates are wrapped in act(), so it flushes them and does not warn
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -97,6 +97,18 @@ describe('Interaction: HeaderSwitches', () => {
     expect(onIcons).toHaveBeenCalledWith(false)
     expect(names.getAttribute('aria-pressed')).toBe('true')
     expect(container.querySelector('button[aria-label="Champion icons"]')?.getAttribute('aria-pressed')).toBe('false')
+  })
+})
+
+describe('Interaction: opponent habits', () => {
+  it('starts folded and opens when the summary is clicked', async () => {
+    const container = await render(board({ draft: habitsDraft, selectedGame: 3 }))
+    const details = container.querySelector<HTMLDetailsElement>('.habits details')
+
+    expect(details).not.toBeNull()
+    expect(details!.open).toBe(false)
+    await act(async () => { details!.querySelector('summary')!.click() })
+    expect(details!.open).toBe(true)
   })
 })
 

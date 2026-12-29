@@ -4,7 +4,7 @@ import { SeriesBoard } from './SeriesBoard'
 import { UiContext } from '../ui'
 import { renderToString } from './renderHtml'
 import { banGapPoints, type GamePlan } from '@fearless-board/shared'
-import { board, championMap, decodedPlanFor, draft, leveragePlanFor, planFor, playerMap, sessionAfter, teamMap } from './boardFixture'
+import { board, championMap, decodedPlanFor, draft, habitsDraft, leveragePlanFor, planFor, playerMap, sessionAfter, teamMap } from './boardFixture'
 
 /** The page without the unrounded widths of the comfort bars (a style value, not text). */
 function visibleText(html: string): string {
@@ -29,6 +29,41 @@ function planWithRoundedBanGaps(): GamePlan {
 }
 
 describe('SeriesBoard: planning', () => {
+  it('shows opponent habits with the sample, first-pick splits, game buckets, and burned markers', async () => {
+    const html = await renderToString(board({ draft: habitsDraft, selectedGame: 3 }))
+    const panel = html.split('<section class="habits">')[1]?.split('</section>')[0] ?? ''
+    const text = panel.replace(/<!-- -->/gu, '').replace(/<[^>]+>/gu, ' ').replace(/\s+/gu, ' ')
+
+    expect(text).toContain('Team Beta habits 14 games, 2024-12-01–2025-01-01')
+    expect(text).toContain('Phase 1 bans Champion One , burned 6 of 14 games Champion Two 4 of 14 games')
+    expect(text).toContain('Phase 2 bans Champion Three , burned 5 of 14 games')
+    expect(text).toContain('Acting first Champion Four , burned 6 of 8 games')
+    expect(text).toContain('Acting second Champion Five , burned 4 of 6 games')
+    expect(text).toContain('Game 1 6 games Champion One , burned 5 of 6 games Champion Four , burned 4 of 6 games 6 of 30 picks')
+    expect(text).toContain('Game 2 5 games Champion Two 4 of 5 games Champion Five , burned 3 of 5 games 4 of 25 picks')
+    expect(text).toContain('Games 3–5 3 games Champion Three , burned 3 of 3 games Champion Six 2 of 3 games 8 of 15 picks')
+    expect(text).toContain('In games 3–5, 8 of 15 picks were champions the player had never picked before.')
+    expect(panel).toContain('<li class="habit-champion burned"><span class="habit-name">Champion One<span class="sr">, burned</span>')
+  })
+
+  it('does not render opponent habits when the series has no tendencies field', async () => {
+    const html = await renderToString(board({ selectedGame: 3 }))
+
+    expect(html).not.toContain('habits')
+  })
+
+  it('shows the low-sample message for fewer than five earlier games', async () => {
+    const tendencies = habitsDraft.tendencies!
+    const sparseDraft = {
+      ...habitsDraft,
+      tendencies: { ...tendencies, tB: { ...tendencies.tB, games: 4 } },
+    }
+    const html = await renderToString(board({ draft: sparseDraft, selectedGame: 3 }))
+
+    expect(html).toContain('Too few earlier games to show habits.')
+    expect(html).not.toContain('Bans they repeat')
+  })
+
   it('shows the note-rounded ban gap in the side column', async () => {
     const gapPlan = planWithRoundedBanGaps()
     expect(banGapPoints(0.3126, 0.2362)).toBe(7)

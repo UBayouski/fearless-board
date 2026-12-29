@@ -4,7 +4,7 @@ import React from 'react'
 import { SeriesBoard } from './SeriesBoard'
 import { UiContext } from '../ui'
 import { trainPickModel, gamePlan as computeGamePlan, draftReducer, encodePlan, decodePlan, type DraftEvent, type DraftSession } from '@fearless-board/shared'
-import type { SeriesDraft, PickRow, PlayerRef, TeamRef, ChampionRef, PickExample, Role, GamePlan } from '@fearless-board/shared'
+import type { SeriesDraft, PickRow, PlayerRef, TeamRef, ChampionRef, PickExample, Role, GamePlan, TeamTendencies } from '@fearless-board/shared'
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -136,6 +136,31 @@ export const secondTeamOpenerDraft: SeriesDraft = {
   games: draft.games.map(game => game.gameNumber === 3
     ? { ...game, actions: [{ order: 1, type: 'ban', teamId: 'tB', championId: 'c6' }] }
     : game),
+}
+
+const sampleTendencies: TeamTendencies = {
+  games: 14,
+  skipped: 0,
+  from: '2024-12-01T21:00:00Z',
+  to: '2025-01-01T21:00:00Z',
+  window: '180d',
+  phase1Bans: [{ championId: 'c1', count: 6 }, { championId: 'c2', count: 4 }],
+  phase2Bans: [{ championId: 'c3', count: 5 }],
+  firstPicks: {
+    whenFirst: { games: 8, champions: [{ championId: 'c4', count: 6 }] },
+    whenSecond: { games: 6, champions: [{ championId: 'c5', count: 4 }] },
+  },
+  byGame: [
+    { game: 1, games: 6, bans: [{ championId: 'c1', count: 5 }], firstPicks: [{ championId: 'c4', count: 4 }], newPicks: { count: 6, of: 30 } },
+    { game: 2, games: 5, bans: [{ championId: 'c2', count: 4 }], firstPicks: [{ championId: 'c5', count: 3 }], newPicks: { count: 4, of: 25 } },
+    { game: '3-5', games: 3, bans: [{ championId: 'c3', count: 3 }], firstPicks: [{ championId: 'c6', count: 2 }], newPicks: { count: 8, of: 15 } },
+  ],
+}
+
+/** An opt-in fixture for the opponent-habits rail section; existing tests keep using `draft`. */
+export const habitsDraft: SeriesDraft = {
+  ...draft,
+  tendencies: { tB: sampleTendencies },
 }
 
 // Train a simple model

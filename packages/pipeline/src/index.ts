@@ -4,7 +4,7 @@ import { existsSync, writeFileSync, mkdirSync, readdirSync, readFileSync } from 
 import { resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import type { SeriesDraft, GameDraft, PlayerPick, Side, DraftAction, Manifest, SeriesIndexEntry, CompactPicks, Role, PickRow, CalibrationBin } from '@fearless-board/shared'
-import { backtest, burnedChampions, calibrateModel, pickFeatures } from '@fearless-board/shared'
+import { backtest, burnedChampions, calibrateModel, pickFeatures, teamTendencies } from '@fearless-board/shared'
 import { championIcon, DDRAGON_VERSION } from './championIcon.ts'
 import { printModelGroups, trainAndEvaluate } from './model.ts'
 import { runBacktests } from './backtests.ts'
@@ -846,6 +846,11 @@ for (const draft of drafts) {
 
   draft.roleCounts = roleCountsObj
   draft.championsSeen = [...meta.allChampionIds]
+  const earlierSeries = drafts.filter(series => series.scheduledStart < draft.scheduledStart)
+  draft.tendencies = Object.fromEntries(draft.teamIds.map(teamId => [
+    teamId,
+    teamTendencies(earlierSeries, teamId, { before: draft.scheduledStart }),
+  ]))
 
   const file = resolve(outputDir, `${draft.seriesId}.json`)
   writeFileSync(file, JSON.stringify(draft))

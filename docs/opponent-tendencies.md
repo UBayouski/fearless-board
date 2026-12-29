@@ -76,7 +76,8 @@ with one entry for each of the series' two teams, computed from strictly earlier
 1. Copy `packages/app/public/data/` outside the repo.
 2. Run `pnpm data`. Do not run `pnpm data:notes`.
 3. Compare against the copy:
-   - `model.json`, `picks.json`, `manifest.json`, `series-index.json`, `backtest.json` and every note must be byte-identical.
+   - `model.json`, `picks.json`, `series-index.json` and every note must be byte-identical.
+   - **Correction (2026-12-29):** `manifest.json` and `backtest.json` carry a `generatedAt` timestamp that every run rewrites. Compare them after parsing and removing the top-level `generatedAt`; everything else must be identical. Report which fields differed, if any.
    - The series files may differ only by the new `tendencies` field. Check this by parsing each file, removing the field, and comparing.
    - If anything else differs, stop and restore the copy.
 4. Report:
