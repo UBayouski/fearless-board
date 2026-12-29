@@ -188,7 +188,7 @@ Then run `pnpm data:notes`. Use `--limit N` to cap new API calls or `--series <i
 
 ## How it was built
 
-The project was built in WebStorm. Each feature started as a written brief in [`docs/`](docs/), which was run through Junie in JetBrains Air. Every run was then reviewed: type check, tests, lint, builds, WebStorm inspections, an independent recomputation of the reported numbers, and a click-through of the real page. Faults were fixed in the code or written back into the brief. The reviews, a number of fixes and the final redesign ([`docs/redesign.md`](docs/redesign.md)) were done with Claude Code working alongside the IDE.
+The project was built in WebStorm. Each feature started as a written brief in [`docs/`](docs/), which was run through Junie in JetBrains Air. Every run was then reviewed: type check, tests, lint, builds, WebStorm inspections, an independent recomputation of the reported numbers, and a click-through of the real page. Faults were fixed in the code or written back into the brief. The final redesign ([`docs/redesign.md`](docs/redesign.md)) was built directly from a mockup agreed first.
 
 ## Licence and notices
 

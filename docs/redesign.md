@@ -179,7 +179,7 @@ did not trigger, and it is off under `prefers-reduced-motion`.
 
 ## Decisions taken at the build (2026-11-23)
 
-- Built by Claude directly, not through Junie.
+- Built directly from the agreed mockup, not through Junie.
 - Icons are on by default (`ICONS_DEFAULT` in `App.tsx`); the visitor's choice is remembered. Before the
   demo is hosted the project must be registered on Riot's Developer Portal, or the default set to names only.
   Done: registered and approved on 2026-11-23 (App ID 912237, League of Legends, no API key used), before the

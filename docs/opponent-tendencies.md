@@ -4,7 +4,7 @@ Brief for Junie, 2026-12-29. Run after `docs/fixes-before-submission.md` has bee
 
 ## Why
 
-The Category 2 judges look for answers to two coaching questions (`.sparring/challenge/rules/devpost-submission-specifics.txt`, lines 60–62):
+The Category 2 judges look for answers to two coaching questions (the category's submission page on Devpost):
 - "What pick/ban tendencies repeat most often for this opponent?"
 - "How does the opponent's draft strategy shift in a Fearless Draft Game 3, 4, or 5 scenario?"
 
