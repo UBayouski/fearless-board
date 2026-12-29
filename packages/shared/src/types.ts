@@ -175,12 +175,15 @@ export interface PoolEntry {
 
 // ── Model types ──────────────────────────────────────────────────────
 
-/** Four features for one (player, champion) candidate. */
+/** Base pick features plus optional evaluation-only candidate features. */
 export interface PickFeatures {
   recentGames: number
   played: number
   roleMeta: number
   roleAllTime: number
+  teamComfort?: number
+  recentProPresence?: number
+  playerRecentShare?: number
 }
 
 /** Trained model: four weights plus standardisation parameters. */

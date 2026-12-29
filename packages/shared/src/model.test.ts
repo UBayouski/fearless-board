@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pickFeatures, trainPickModel, pickLikelihoods, calibrateModel, buildPickLikelihoods, threat, banLeverage, denialPicks, conditionLikelihoods, draftState, draftSlotSide, draftSlotType, DRAFT_ORDER, gamePlan, type DraftActionInput, type PickRow, type SeriesDraft, type Role, type PickCandidate, type PickExample, type PickFeatures, type PickLikelihood, type PlayerRef } from './index.ts'
+import { pickFeatures, trainPickModel, trainPickModelWithFeatures, pickLikelihoods, calibrateModel, buildPickLikelihoods, threat, banLeverage, denialPicks, conditionLikelihoods, draftState, draftSlotSide, draftSlotType, DRAFT_ORDER, gamePlan, type DraftActionInput, type PickRow, type SeriesDraft, type Role, type PickCandidate, type PickExample, type PickFeatures, type PickLikelihood, type PlayerRef } from './index.ts'
 
 const pickRow = (scheduledStart: string, seriesId: string, gameNumber: number, teamId: string, playerId: string, championId: string, won: boolean): PickRow => ({
   scheduledStart,
@@ -132,6 +132,7 @@ test('trainPickModel: gradient close to zero at returned weights', () => {
     })
   }
   const model = trainPickModel(examples)
+  assert.ok(model.iterations < 50, `converges before iteration cap, got ${model.iterations}`)
 
   // Check gradient is close to zero by computing it manually
   const K = 4
@@ -142,7 +143,7 @@ test('trainPickModel: gradient close to zero at returned weights', () => {
     const scores = ex.candidates.map((c) => {
       let s = 0
       for (let k = 0; k < K; k++) {
-        s += model.weights[k] * ((c.features[featureKeys[k]] - model.mean[k]) / model.sd[k])
+        s += model.weights[k] * (((c.features[featureKeys[k]] ?? 0) - model.mean[k]) / model.sd[k])
       }
       return s
     })
@@ -153,9 +154,9 @@ test('trainPickModel: gradient close to zero at returned weights', () => {
     const actualIdx = ex.candidates.findIndex((c) => c.championId === ex.actualChampionId)
 
     for (let k = 0; k < K; k++) {
-      let g = ((ex.candidates[actualIdx].features[featureKeys[k]] - model.mean[k]) / model.sd[k])
+      let g = (((ex.candidates[actualIdx].features[featureKeys[k]] ?? 0) - model.mean[k]) / model.sd[k])
       for (let j = 0; j < ex.candidates.length; j++) {
-        g -= probs[j] * ((ex.candidates[j].features[featureKeys[k]] - model.mean[k]) / model.sd[k])
+        g -= probs[j] * (((ex.candidates[j].features[featureKeys[k]] ?? 0) - model.mean[k]) / model.sd[k])
       }
       grad[k] += g
     }
@@ -164,8 +165,27 @@ test('trainPickModel: gradient close to zero at returned weights', () => {
   // Average gradient should be close to zero
   for (let k = 0; k < K; k++) {
     grad[k] /= examples.length
-    assert.ok(Math.abs(grad[k]) < 0.05, `gradient component ${k} is close to zero: ${grad[k]}`)
+    assert.ok(Math.abs(grad[k]) < 1e-8, `gradient component ${k} is below convergence threshold: ${grad[k]}`)
   }
+})
+
+test('trainPickModelWithFeatures: recovers the known two-choice optimum', () => {
+  const examples: PickExample[] = Array.from({ length: 4 }, (_, index) => ({
+    playerId: 'p1',
+    role: 'mid',
+    seriesDate: '2025-03-01',
+    candidates: [
+      { championId: 'a', features: { recentGames: 1, played: 0, roleMeta: 0, roleAllTime: 0 } },
+      { championId: 'b', features: { recentGames: 0, played: 0, roleMeta: 0, roleAllTime: 0 } },
+    ],
+    actualChampionId: index < 3 ? 'a' : 'b',
+  }))
+
+  const model = trainPickModelWithFeatures(examples, ['recentGames'])
+
+  assert.ok(Math.abs(model.weights[0] - Math.log(3) / 2) < 1e-7, `weight matches log-odds optimum: ${model.weights[0]}`)
+  assert.ok(Math.abs(model.meanLogLikelihood - (0.75 * Math.log(0.75) + 0.25 * Math.log(0.25))) < 1e-9)
+  assert.ok(model.iterations < 50)
 })
 
 test('trainPickModel: log-likelihood not lower than at zero weights', () => {

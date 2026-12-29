@@ -1,8 +1,8 @@
 // Model training: builds examples, trains, and evaluates the pick model.
 // Extracted from index.ts per docs/refactor.md section 5.
 
-import type { SeriesDraft, Role, PickRow, PickModel, PickExample } from '@fearless-board/shared'
-import { pickFeatures, trainPickModel, pickLikelihoods, burnedChampions, playerPool, crediblePool, roleContextAsOf } from '@fearless-board/shared'
+import type { SeriesDraft, Role, PickRow, PickModel, PickExample, PlayerRoleObservation } from '@fearless-board/shared'
+import { pickFeatures, trainPickModel, pickLikelihoods, burnedChampions, playerPool, crediblePool, roleContextAsOf, playerRolesAsOf } from '@fearless-board/shared'
 
 interface SeriesMeta {
   allChampionIds: Set<string>
@@ -27,49 +27,44 @@ export interface ModelGroup {
   gamesPlayed: { top1: number; top3: number; top5: number; top10: number }
 }
 
-/** Prints the hit rates of the model and of the ranking by games played, one block per group. */
-export function printModelGroups(groups: ModelGroup[]): void {
-  for (const g of groups) {
-    console.log(`  ${g.name} (${g.picks} picks):`)
-    console.log(`    Model       — Top 1: ${g.model.top1}%, Top 3: ${g.model.top3}%, Top 5: ${g.model.top5}%, Top 10: ${g.model.top10}%`)
-    console.log(`    Games played — Top 1: ${g.gamesPlayed.top1}%, Top 3: ${g.gamesPlayed.top3}%, Top 5: ${g.gamesPlayed.top5}%, Top 10: ${g.gamesPlayed.top10}%`)
-  }
+export interface PickExampleRecord {
+  example: PickExample
+  seriesId: string
+  seriesDate: string
+  gameNumber: number
+  priorGames: number
+  teamId: string
 }
 
-export function trainAndEvaluate(
+export function buildPickExamples(
   drafts: SeriesDraft[],
   allPicks: PickRow[],
-  playerRole: Map<string, Role | null>,
-  splitDate: string,
-): TrainingResult {
-  console.log('Building pick likelihood model...')
-
-  // Index: playerId -> PickRow[] sorted by scheduledStart
+  roleSource: ReadonlyMap<string, Role | null> | readonly PlayerRoleObservation[],
+): { examples: PickExampleRecord[]; seriesMeta: Map<string, SeriesMeta> } {
   const picksByPlayer = new Map<string, PickRow[]>()
-  for (const p of allPicks) {
-    let list = picksByPlayer.get(p.playerId)
+  for (const pick of allPicks) {
+    let list = picksByPlayer.get(pick.playerId)
     if (!list) {
       list = []
-      picksByPlayer.set(p.playerId, list)
+      picksByPlayer.set(pick.playerId, list)
     }
-    list.push(p)
+    list.push(pick)
   }
   for (const [, list] of picksByPlayer) {
     list.sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart))
   }
 
-  // Build examples once for all series
   const seriesMeta = new Map<string, SeriesMeta>()
-  const allExamplesList: { example: PickExample; seriesId: string; seriesDate: string; gameNumber: number; priorGames: number }[] = []
+  const examples: PickExampleRecord[] = []
 
   for (const draft of drafts) {
     const seriesDate = draft.scheduledStart
-    const context = draft.roleCounts && draft.championsSeen
-      ? { roleCounts: draft.roleCounts, championsSeen: draft.championsSeen }
-      : roleContextAsOf(allPicks, playerRole, seriesDate)
+    const playerRole = Array.isArray(roleSource)
+      ? playerRolesAsOf(roleSource, seriesDate)
+      : roleSource as ReadonlyMap<string, Role | null>
+    const context = roleContextAsOf(allPicks, playerRole, seriesDate)
     const allChampionIds = new Set(context.championsSeen)
 
-    // Skip if fewer than 80 champions have appeared (per spec)
     if (allChampionIds.size < 80) {
       seriesMeta.set(draft.seriesId, { allChampionIds, rolePicks45: new Map(), rolePicksAll: new Map(), totalRole45: new Map(), totalRoleAll: new Map() })
       continue
@@ -97,7 +92,6 @@ export function trainAndEvaluate(
 
     seriesMeta.set(draft.seriesId, { allChampionIds, rolePicks45: rolePicks45Map, rolePicksAll: rolePicksAllMap, totalRole45: totalRole45Map, totalRoleAll: totalRoleAllMap })
 
-    // For each game in this series, build examples for each pick
     for (const game of draft.games) {
       const burned = burnedChampions(draft.games, game.gameNumber)
 
@@ -122,14 +116,13 @@ export function trainAndEvaluate(
 
         if (candidates.length === 0) continue
 
-        // Count prior games for this player
         const playerPicks = picksByPlayer.get(pick.playerId) ?? []
         let priorGames = 0
-        for (const pp of playerPicks) {
-          if (pp.scheduledStart < seriesDate) priorGames++
+        for (const priorPick of playerPicks) {
+          if (priorPick.scheduledStart < seriesDate) priorGames++
         }
 
-        allExamplesList.push({
+        examples.push({
           example: {
             playerId: pick.playerId,
             role,
@@ -141,10 +134,32 @@ export function trainAndEvaluate(
           seriesDate,
           gameNumber: game.gameNumber,
           priorGames,
+          teamId: pick.teamId,
         })
       }
     }
   }
+
+  return { examples, seriesMeta }
+}
+
+/** Prints the hit rates of the model and of the ranking by games played, one block per group. */
+export function printModelGroups(groups: ModelGroup[]): void {
+  for (const g of groups) {
+    console.log(`  ${g.name} (${g.picks} picks):`)
+    console.log(`    Model       — Top 1: ${g.model.top1}%, Top 3: ${g.model.top3}%, Top 5: ${g.model.top5}%, Top 10: ${g.model.top10}%`)
+    console.log(`    Games played — Top 1: ${g.gamesPlayed.top1}%, Top 3: ${g.gamesPlayed.top3}%, Top 5: ${g.gamesPlayed.top5}%, Top 10: ${g.gamesPlayed.top10}%`)
+  }
+}
+
+export function trainAndEvaluate(
+  drafts: SeriesDraft[],
+  allPicks: PickRow[],
+  playerRole: ReadonlyMap<string, Role | null>,
+  splitDate: string,
+): TrainingResult {
+  console.log('Building pick likelihood model...')
+  const { examples: allExamplesList, seriesMeta } = buildPickExamples(drafts, allPicks, playerRole)
 
   // Split examples at the split date
   const trainExamples = allExamplesList.filter(e => e.seriesDate < splitDate).map(e => e.example)
@@ -157,7 +172,7 @@ export function trainAndEvaluate(
 
   // Train model on pre-2026 data
   console.log('  Training model...')
-  const evalModel = trainPickModel(trainExamples)
+  const evalModel = trainPickModel(trainExamples, { shipped: true })
   console.log(`  Weights: [${evalModel.weights.map(w => w.toFixed(4)).join(', ')}]`)
   console.log(`  Training log-likelihood: ${evalModel.meanLogLikelihood.toFixed(4)} (${evalModel.iterations} iterations)`)
 
@@ -232,7 +247,7 @@ export function trainAndEvaluate(
   console.log('\n  Training final model on all data...')
   const allExamples = allExamplesList.map(e => e.example)
   console.log(`  All examples: ${allExamples.length}`)
-  const finalModel = trainPickModel(allExamples)
+  const finalModel = trainPickModel(allExamples, { shipped: true })
   console.log(`  Final weights: [${finalModel.weights.map(w => w.toFixed(4)).join(', ')}]`)
   console.log(`  Final log-likelihood: ${finalModel.meanLogLikelihood.toFixed(4)} (${finalModel.iterations} iterations)`)
 

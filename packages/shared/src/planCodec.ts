@@ -101,9 +101,13 @@ export function encodePlan(plan: GamePlan): EncodedPlan {
 
   function encLikelihood(l: PickLikelihood): EncodedLikelihood {
     const round4 = (v: number) => Math.round(v * 10000) / 10000
+    const roundProbability = (v: number) => {
+      const rounded = Math.round(v * 100000) / 100000
+      return v > 0 && rounded === 0 ? v : rounded
+    }
     return [
       champIdx.get(l.championId)!,
-      Math.round(l.probability * 100000) / 100000,
+      roundProbability(l.probability),
       l.roleShare && l.roleShare.recent !== null ? round4(l.roleShare.recent) : null,
       l.roleShare ? round4(l.roleShare.allTime) : 0,
     ]

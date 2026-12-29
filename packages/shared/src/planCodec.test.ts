@@ -182,6 +182,19 @@ describe('encodePlan / decodePlan', () => {
     assert.deepEqual(topPlayer.likelihoods[0].features, { recentGames: 0, played: 0, roleMeta: 0, roleAllTime: 0 })
   })
 
+  it('round-trip preserves positive likelihoods below the five-decimal precision', () => {
+    const plan = buildFixture()
+    const [, roleMap] = plan.players[0]
+    const player = roleMap.get('top')!
+    const likelihoods = [{ ...player.likelihoods[0], probability: 0.000001 }, ...player.likelihoods.slice(1)]
+    plan.players[0][1].set('top', { ...player, likelihoods })
+
+    const decoded = decodePlan(encodePlan(plan))
+    const decodedPlayer = decoded.players[0][1].get('top')!
+
+    assert.equal(decodedPlayer.likelihoods[0].probability, 0.000001)
+  })
+
   it('encoded champion list contains all champions', () => {
     const plan = buildFixture()
     const encoded = encodePlan(plan)

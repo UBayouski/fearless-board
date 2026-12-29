@@ -80,15 +80,43 @@ export function pickFeatures(
   return candidates
 }
 
-/**
- * Train a conditional logit model: maximise log-likelihood of the actual pick
- * among its candidates. Newton's method with line search, no randomness.
- *
- * Returns weights, standardisation params, mean log-likelihood, and iteration count.
- */
-export function trainPickModel(examples: readonly PickExample[]): PickModel {
-  const K = 4 // number of features
-  const featureKeys: (keyof PickFeatures)[] = ['recentGames', 'played', 'roleMeta', 'roleAllTime']
+export interface FlexiblePickModel {
+  featureKeys: (keyof PickFeatures)[]
+  weights: number[]
+  mean: number[]
+  sd: number[]
+  meanLogLikelihood: number
+  iterations: number
+}
+
+const defaultPickFeatures: (keyof PickFeatures)[] = ['recentGames', 'played', 'roleMeta', 'roleAllTime']
+
+/** Train the four-feature conditional logit model. */
+export function trainPickModel(examples: readonly PickExample[], options: { shipped?: boolean } = {}): PickModel {
+  const model = trainConditionalPickModel(examples, defaultPickFeatures, options.shipped === true)
+  return {
+    weights: model.weights as PickModel['weights'],
+    mean: model.mean as PickModel['mean'],
+    sd: model.sd as PickModel['sd'],
+    meanLogLikelihood: model.meanLogLikelihood,
+    iterations: model.iterations,
+  }
+}
+
+/** Train a conditional logit model for evaluation-only feature combinations. */
+export function trainPickModelWithFeatures(
+  examples: readonly PickExample[],
+  featureKeys: (keyof PickFeatures)[],
+): FlexiblePickModel {
+  return trainConditionalPickModel(examples, featureKeys)
+}
+
+function trainConditionalPickModel(
+  examples: readonly PickExample[],
+  featureKeys: (keyof PickFeatures)[],
+  shipped = false,
+): FlexiblePickModel {
+  const K = featureKeys.length
 
   // Compute mean and sd of features across all training candidates
   const sums = new Array(K).fill(0)
@@ -97,7 +125,7 @@ export function trainPickModel(examples: readonly PickExample[]): PickModel {
   for (const ex of examples) {
     for (const cand of ex.candidates) {
       for (let k = 0; k < K; k++) {
-        const v = cand.features[featureKeys[k]]
+        const v = cand.features[featureKeys[k]] ?? 0
         sums[k] += v
         sqSums[k] += v * v
       }
@@ -128,7 +156,7 @@ export function trainPickModel(examples: readonly PickExample[]): PickModel {
     for (const c of ex.candidates) {
       const row = new Array(K)
       for (let k = 0; k < K; k++) {
-        row[k] = std(c.features[featureKeys[k]], k)
+        row[k] = std(c.features[featureKeys[k]] ?? 0, k)
       }
       x.push(row)
     }
@@ -191,13 +219,18 @@ export function trainPickModel(examples: readonly PickExample[]): PickModel {
         grad[k] += g
       }
 
-      // Hessian: -sum_j(p_j * x_j) * x_i^T
+      // Hessian: negative conditional covariance of the candidate features.
+      const expected = new Array(K).fill(0)
+      for (let m = 0; m < ex.x.length; m++) {
+        for (let i = 0; i < K; i++) expected[i] += probs[m] * ex.x[m][i]
+      }
       for (let i = 0; i < K; i++) {
         for (let j = 0; j < K; j++) {
           let h = 0
           for (let m = 0; m < ex.x.length; m++) {
             h -= probs[m] * ex.x[m][i] * ex.x[m][j]
           }
+          if (!shipped) h += expected[i] * expected[j]
           hess[i][j] += h
         }
       }
@@ -290,9 +323,10 @@ export function trainPickModel(examples: readonly PickExample[]): PickModel {
   }
 
   return {
-    weights: w as [number, number, number, number],
-    mean: mean as [number, number, number, number],
-    sd: sd as [number, number, number, number],
+    featureKeys,
+    weights: w,
+    mean,
+    sd,
     meanLogLikelihood: bestLL,
     iterations,
   }
@@ -310,7 +344,7 @@ export function pickLikelihoods(model: PickModel, candidates: PickCandidate[]): 
   const scored = candidates.map((c) => {
     let score = 0
     for (let k = 0; k < K; k++) {
-      const v = (c.features[featureKeys[k]] - model.mean[k]) / model.sd[k]
+      const v = ((c.features[featureKeys[k]] ?? 0) - model.mean[k]) / model.sd[k]
       score += model.weights[k] * v
     }
     return { championId: c.championId, score, features: c.features }

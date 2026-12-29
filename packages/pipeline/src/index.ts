@@ -1,7 +1,7 @@
 // Builds the aggregate JSON the app loads, from a local clone of the hackathon data repo.
 // The data repo lives next to this project, never inside it (see README).
 import { existsSync, writeFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import type { SeriesDraft, GameDraft, PlayerPick, Side, DraftAction, Manifest, SeriesIndexEntry, CompactPicks, Role, PickRow, CalibrationBin, TeamTendencies } from '@fearless-board/shared'
 import { backtest, burnedChampions, calibrateModel, pickFeatures, roleContextAsOf, teamTendencies } from '@fearless-board/shared'
@@ -15,8 +15,27 @@ import {
   type SeriesRow,
 } from './csv.ts'
 import { readJsonlZst } from './zst.ts'
+import { classifyRoles2e } from './roleHistory.ts'
 
 const start = performance.now()
+
+const candidateIndex = process.argv.indexOf('--candidate')
+const candidatePath = candidateIndex === -1 ? undefined : process.argv[candidateIndex + 1]
+if (candidateIndex !== -1 && !candidatePath) throw new Error('Expected a directory after --candidate')
+
+const outputDir = candidatePath
+  ? resolve(candidatePath)
+  : resolve(import.meta.dirname, '../../app/public/data')
+if (candidatePath) {
+  const projectRoot = resolve(import.meta.dirname, '../../..')
+  const outputRelativeToProject = relative(projectRoot, outputDir)
+  const writesInsideProject = outputRelativeToProject === '' || (
+    outputRelativeToProject !== '..' &&
+    !outputRelativeToProject.startsWith(`..${sep}`) &&
+    !isAbsolute(outputRelativeToProject)
+  )
+  if (writesInsideProject) throw new Error('--candidate must point outside the repository')
+}
 
 const dataDir = process.env.STL_DATA_DIR ?? resolve(import.meta.dirname, '../../../../stl-hackathon-2026-grid-starter')
 const seriesIndexPath = resolve(dataDir, 'lol/series.csv')
@@ -50,7 +69,6 @@ for (const g of games) {
   list.push(g)
   gamesBySeries.set(g.series_id, list)
 }
-
 // Group roster rows by game_id
 const rostersByGame = new Map<string, RosterRow[]>()
 for (const r of rosters) {
@@ -422,74 +440,6 @@ for (const [key, count] of sortedSeqs.slice(0, 3)) {
 // Task 2e: Classify roles using end-of-game objectives + money + positions
 console.log('Classifying roles (2e method)...')
 
-// Step 1-2: Jungle by slay objectives, support by lowest money
-// Step 4-5: Bot/mid/top by position relative to support and map center
-function classifyRoles2e(
-  endPlayers: EndGamePlayer[],
-  positions: Map<string, PlayerRoleData>,
-): Map<string, Role> | null {
-  if (endPlayers.length !== 5) return null
-
-  // Step 1: Jungle = most neutral-monster objectives (slay*)
-  const sortedBySlay = [...endPlayers].sort((a, b) => b.slayCount - a.slayCount)
-  const jungler = sortedBySlay[0]
-  // Verify: top player has at least twice the count of the next
-  if (jungler.slayCount < 2 * sortedBySlay[1].slayCount) {
-    // Still assign, but note it's weak
-  }
-
-  // Step 2: Support = lowest totalMoneyEarned among the other four
-  const nonJungle = endPlayers.filter(p => p.playerId !== jungler.playerId)
-  const support = nonJungle.reduce((best, p) =>
-    p.totalMoneyEarned < best.totalMoneyEarned ? p : best
-  )
-
-  // Steps 4-5: Bot, Mid, Top from positions
-  const remaining = nonJungle.filter(p => p.playerId !== support.playerId)
-  if (remaining.length !== 3) return null
-
-  const supportPos = positions.get(support.playerId)
-  if (!supportPos || supportPos.positions.length === 0) return null
-
-  const avgSupportX = supportPos.positions.reduce((s, v) => s + v.x, 0) / supportPos.positions.length
-  const avgSupportY = supportPos.positions.reduce((s, v) => s + v.y, 0) / supportPos.positions.length
-
-  /** Distance from a player's mean position to a point; Infinity without positions. */
-  function distTo(playerId: string, x: number, y: number): number {
-    const pos = positions.get(playerId)
-    if (!pos || pos.positions.length === 0) return Infinity
-    const avgX = pos.positions.reduce((s, v) => s + v.x, 0) / pos.positions.length
-    const avgY = pos.positions.reduce((s, v) => s + v.y, 0) / pos.positions.length
-    return Math.sqrt((avgX - x) ** 2 + (avgY - y) ** 2)
-  }
-
-  const distToSupport = (playerId: string) => distTo(playerId, avgSupportX, avgSupportY)
-  const distToCenter = (playerId: string) => distTo(playerId, 8150, 8150)
-
-  // Step 4: Bot = closest to support
-  const bot = remaining.reduce((best, p) =>
-    distToSupport(p.playerId) < distToSupport(best.playerId) ? p : best
-  )
-
-  // Step 5: Mid = closer to map center among remaining two
-  const afterBot = remaining.filter(p => p.playerId !== bot.playerId)
-  if (afterBot.length !== 2) return null
-
-  const mid = afterBot.reduce((best, p) =>
-    distToCenter(p.playerId) < distToCenter(best.playerId) ? p : best
-  )
-  const top = afterBot.find(p => p.playerId !== mid.playerId)
-  if (!top) return null
-
-  const roles = new Map<string, Role>()
-  roles.set(jungler.playerId, 'jungle')
-  roles.set(support.playerId, 'support')
-  roles.set(bot.playerId, 'bot')
-  roles.set(mid.playerId, 'mid')
-  roles.set(top.playerId, 'top')
-  return roles
-}
-
 // Aggregate roles per player across all games
 const playerRoleCounts = new Map<string, Map<Role, number>>()
 let totalTeamGames = 0
@@ -608,7 +558,6 @@ console.log(`  Measurement 4: players with <80% agreement: ${unclearPlayers.leng
 // Task 6: Write output
 console.log('Writing output...')
 
-const outputDir = resolve(import.meta.dirname, '../../app/public/data')
 mkdirSync(outputDir, { recursive: true })
 
 // Build team and champion refs from the games/rosters data
