@@ -5,14 +5,6 @@ import type { SeriesDraft, Role, PickRow } from '@fearless-board/shared'
 import { backtestLeverage, backtestLiveDraft, backtestLookAhead } from '@fearless-board/shared'
 import type { TrainingResult } from './model.js'
 
-export interface SeriesMeta {
-  allChampionIds: Set<string>
-  rolePicks45: Map<Role, Map<string, number>>
-  rolePicksAll: Map<Role, Map<string, number>>
-  totalRole45: Map<Role, number>
-  totalRoleAll: Map<Role, number>
-}
-
 export function runBacktests(
   drafts: SeriesDraft[],
   allPicks: PickRow[],

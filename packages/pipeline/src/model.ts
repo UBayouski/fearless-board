@@ -60,7 +60,7 @@ export function trainAndEvaluate(
 
   // Build examples once for all series
   const seriesMeta = new Map<string, SeriesMeta>()
-  const allExamplesList: { example: PickExample; seriesDate: string; gameNumber: number; priorGames: number }[] = []
+  const allExamplesList: { example: PickExample; seriesId: string; seriesDate: string; gameNumber: number; priorGames: number }[] = []
 
   for (const draft of drafts) {
     const seriesDate = draft.scheduledStart
@@ -137,6 +137,7 @@ export function trainAndEvaluate(
             candidates,
             actualChampionId: pick.championId,
           },
+          seriesId: draft.seriesId,
           seriesDate,
           gameNumber: game.gameNumber,
           priorGames,
@@ -151,6 +152,8 @@ export function trainAndEvaluate(
 
   console.log(`  Training examples: ${trainExamples.length}`)
   console.log(`  Evaluation examples: ${evalExamples.length}`)
+
+  const draftsById = new Map(drafts.map(draft => [draft.seriesId, draft]))
 
   // Train model on pre-2026 data
   console.log('  Training model...')
@@ -190,7 +193,7 @@ export function trainAndEvaluate(
 
         // Games played evaluation: use playerPool + crediblePool (board's ranking)
         const pool = playerPool(allPicks, example.playerId, example.seriesDate)
-        const series = drafts.find(d => d.scheduledStart === example.seriesDate)
+        const series = draftsById.get(item.seriesId)
         if (series) {
           const game = series.games.find(g => g.gameNumber === item.gameNumber)
           if (game) {

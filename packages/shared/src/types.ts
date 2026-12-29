@@ -281,15 +281,6 @@ export interface ThreatHit {
   probability: number
 }
 
-/** A champion's threat from one team. */
-export interface ChampionThreat {
-  championId: string
-  /** 1 - product of (1 - P(player picks c)) over the five players. */
-  threat: number
-  /** Players who individually have ≥ 5% likelihood for this champion. */
-  hits: ThreatHit[]
-}
-
 /** A ban leverage entry: champion ranked by (threat from B - threat from A). */
 export interface BanLeverageEntry {
   championId: string
@@ -354,16 +345,6 @@ export interface DraftActionInput {
   teamId: string
   championId: string
   playerId?: string // required for picks
-}
-
-/** One row of the live draft backtest result. */
-export interface LiveDraftRow {
-  /** Rank of the actual pick in the conditioned list (1-based), or 0 if not found. */
-  conditionedRank: number
-  /** Rank of the actual pick in the unconditioned list (1-based), or 0 if not found. */
-  unconditionedRank: number
-  /** The pick's position within the team (1 = first pick, 2 = second, etc.). */
-  pickPosition: number
 }
 
 /** One group of live draft backtest results. */

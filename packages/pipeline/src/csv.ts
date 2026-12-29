@@ -36,24 +36,6 @@ export interface RosterRow {
   participation_status: string
 }
 
-export interface TeamRow {
-  title: string
-  team_id: string
-  name: string
-  other_names: string
-  series_count: string
-  events: string
-  first_seen: string
-  last_seen: string
-}
-
-export interface CharacterRow {
-  title: string
-  character_id: string
-  name: string
-  games_played: string
-}
-
 export interface SeriesRow {
   series_id: string
   event: string
@@ -66,5 +48,10 @@ export interface SeriesRow {
 export function parseCSV<T>(file: string): T[] {
   const content = readFileSync(file, 'utf8')
   const result = Papa.parse<Record<string, string>>(content, { header: true, skipEmptyLines: true })
+  for (const row of result.data) {
+    for (const field of ['player_name', 'team_name', 'team1_name', 'team2_name']) {
+      if (row[field] !== undefined) row[field] = row[field].trim()
+    }
+  }
   return result.data as T[]
 }

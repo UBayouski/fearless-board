@@ -33,7 +33,3 @@ export function setPlanHash(plan: PlannedRoute) {
   const players = plan.playerIds.map(encodeURIComponent).join('.')
   window.location.hash = `plan=${teams}&r=${players}&bo=${plan.seriesLength}`
 }
-
-export function clearHash() {
-  window.location.hash = ''
-}
