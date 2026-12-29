@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import type { DraftActionInput, GameDraft, GamePlanPlayer, PlayerRef, SeriesDraft, WrittenNote } from '@fearless-board/shared'
+import type { DraftActionInput, GameDraft, GamePlanPlayer, PlannedGameInput, PlayerRef, SeriesDraft, WrittenNote } from '@fearless-board/shared'
 import { DRAFT_ORDER, conditionLikelihoods, seriesOutlook } from '@fearless-board/shared'
 import { draftReducer, actingTeam, liveGamePlan, firstTeamOfGame, type DraftSession, type DraftEvent, type DraftContext } from '@fearless-board/shared'
 import type { PlanFor } from '../data'
@@ -30,6 +30,14 @@ export function SeriesBoard({
   initialSession,
   initialCostChampion,
   initialRevealed,
+  planned = false,
+  plannedAsOf,
+  plannedComplete = false,
+  plannedGamesPlayed = 0,
+  onRecordGame,
+  onRemoveLastGame,
+  focusPlannedPractice = false,
+  onPlannedFocus,
 }: {
   draft: SeriesDraft
   planFor: PlanFor
@@ -44,6 +52,14 @@ export function SeriesBoard({
   initialCostChampion?: string
   /** Start with the game revealed (for tests only). */
   initialRevealed?: boolean
+  planned?: boolean
+  plannedAsOf?: string
+  plannedComplete?: boolean
+  plannedGamesPlayed?: number
+  onRecordGame?: (game: PlannedGameInput) => void
+  onRemoveLastGame?: () => void
+  focusPlannedPractice?: boolean
+  onPlannedFocus?: () => void
 }) {
   const { teamMap } = useUi()
   const gameNumber = selectedGame ?? draft.games.length
@@ -205,6 +221,60 @@ export function SeriesBoard({
     heading.current?.focus()
   }, [view])
 
+  useEffect(() => {
+    if (!focusPlannedPractice) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(plannedComplete ? 'planned-complete' : 'planned-practice')?.focus()
+      onPlannedFocus?.()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusPlannedPractice, gameNumber, plannedComplete, onPlannedFocus])
+
+  const recordPracticeGame = () => {
+    if (!planned || !onRecordGame || session.actions.length !== DRAFT_ORDER.length) return
+    const actions = session.actions.map((action, index) => ({
+      order: index + 1,
+      type: action.type,
+      teamId: action.teamId,
+      championId: action.championId,
+    }))
+    const picks = session.actions.flatMap(action => {
+      if (action.type !== 'pick' || !action.playerId) return []
+      const player = playerMap.get(action.playerId)
+      return [{
+        teamId: action.teamId,
+        playerId: action.playerId,
+        playerName: player?.name ?? action.playerId,
+        championId: action.championId,
+      }]
+    })
+    if (picks.length === 10) onRecordGame({ actions, picks })
+  }
+
+  if (planned && plannedComplete && currentGame) {
+    const burnedCount = new Set(draft.games.flatMap(game => game.picks.map(pick => pick.championId))).size
+    return (
+      <div className="series-board">
+        {plannedAsOf && <p className="planned-label">Planned series, data up to {plannedAsOf}</p>}
+        <Scoreboard draft={draft} gameNumber={gameNumber} revealed={false} />
+        <BurnTrack
+          draft={draft}
+          gameNumber={gameNumber}
+          view="planning"
+          burnedCount={burnedCount}
+          playerMap={playerMap}
+          onSelectGame={onSelectGame}
+          planned
+          plannedComplete
+        />
+        <div className="actions">
+          <h2 id="planned-complete" tabIndex={-1}>Series complete</h2>
+          {plannedGamesPlayed > 0 && onRemoveLastGame && <button type="button" className="ghost" onClick={onRemoveLastGame}>Remove last game</button>}
+        </div>
+      </div>
+    )
+  }
+
   if (!plan || !usedPlan || !currentGame) {
     return <p className="lineup-note">Loading the forecast…</p>
   }
@@ -235,7 +305,8 @@ export function SeriesBoard({
   return (
     <div className="series-board">
       <Scoreboard draft={draft} gameNumber={gameNumber} revealed={revealed} />
-      <BurnTrack draft={draft} gameNumber={gameNumber} view={view} burnedCount={plan.burned.size} playerMap={playerMap} onSelectGame={onSelectGame} />
+      {plannedAsOf && <p className="planned-label">Planned series, data up to {plannedAsOf}</p>}
+      <BurnTrack draft={draft} gameNumber={gameNumber} view={view} burnedCount={plan.burned.size} playerMap={playerMap} onSelectGame={onSelectGame} planned={planned} />
 
       <div className="actions">
         <h2 id="view-title" tabIndex={-1} ref={heading}>
@@ -243,12 +314,15 @@ export function SeriesBoard({
         </h2>
         {view === 'planning' && (
           <>
-            <p className="guide">Five likeliest picks per player. Reveal the real draft to compare.</p>
-            <button type="button" className="ghost" onClick={() => setDraftMode(true)}>Practice the draft</button>
-            <button type="button" className="primary" onClick={revealGame}>Reveal game {gameNumber}</button>
+            <p className="guide">{planned ? 'Five likeliest picks per player for this planned game.' : 'Five likeliest picks per player. Reveal the real draft to compare.'}</p>
+            <button id={planned ? 'planned-practice' : undefined} type="button" className="ghost" onClick={() => setDraftMode(true)}>Practice the draft</button>
+            {!planned && <button type="button" className="primary" onClick={revealGame}>Reveal game {gameNumber}</button>}
           </>
         )}
         {view === 'draft' && <p className="guide">Enter bans and picks. The board recomputes after each one.</p>}
+        {planned && plannedGamesPlayed > 0 && onRemoveLastGame && (
+          <button type="button" className="ghost" onClick={onRemoveLastGame}>Remove last game</button>
+        )}
         {view === 'reveal' && (
           <>
             <p className="guide">
@@ -290,6 +364,8 @@ export function SeriesBoard({
           onReplay={handleReplay}
           onReplayCancel={() => setReplayConfirm(false)}
           onReplayNext={() => dispatch({ type: 'replayNext' })}
+          planned={planned}
+          onRecord={recordPracticeGame}
         />
       )}
 

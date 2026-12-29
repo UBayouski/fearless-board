@@ -1,0 +1,23 @@
+.plan-setup { max-width: 1000px; margin: 20px auto; }
+.plan-setup-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.plan-setup h2 { margin: 0; font: 800 clamp(26px, 3vw, 36px)/1.1 var(--display); }
+.plan-setup p { color: var(--muted); margin: 6px 0 0; }
+.plan-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.plan-team { min-width: 0; margin: 0; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.plan-team legend { padding: 0 6px; font: 700 20px/1.1 var(--display); }
+.plan-team label, .plan-length { display: grid; gap: 5px; font-weight: 600; }
+.plan-team select, .plan-length select { width: 100%; min-height: 44px; padding: 0 10px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
+.plan-roles { display: grid; gap: 9px; margin-top: 12px; }
+.plan-roles label { grid-template-columns: 84px minmax(0, 1fr); align-items: center; text-transform: capitalize; }
+.plan-length { max-width: 320px; margin: 14px 0; }
+.plan-error { color: var(--ember) !important; font-weight: 600; margin: 0 0 10px !important; }
+.plan-setup button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 760px) {
+  .plan-setup { margin-top: 12px; }
+  .plan-setup-heading { align-items: stretch; flex-direction: column; }
+  .plan-setup-heading > button { align-self: flex-start; }
+  .plan-teams { grid-template-columns: 1fr; }
+  .plan-team { padding: 12px; }
+  .plan-roles label { grid-template-columns: 72px minmax(0, 1fr); }
+  .plan-length { max-width: none; }
+}

@@ -3,9 +3,13 @@ import type { PickModel, SeriesDraft, WrittenNote } from '@fearless-board/shared
 import { selectFeatured } from '@fearless-board/shared'
 import type { Load, SeriesWithPlans } from './data'
 import { buildPlanFor, dataUrl, loadAll, loadSeries } from './data'
-import { parseHash, setHash } from './route'
+import { parseHash, setHash, setPlanHash } from './route'
+import type { PlannedRoute } from './route'
+import { planningSetupData } from './planningSetup'
 import { SeriesPicker } from './components/SeriesPicker'
 import { SeriesBoard } from './components/SeriesBoard'
+import { PlanSetup, type PlannedSetup } from './components/PlanSetup'
+import { PlannedBoard } from './components/PlannedBoard'
 import { HeaderSwitches } from './components/HeaderSwitches'
 import { UiContext } from './ui'
 import './index.css'
@@ -76,6 +80,9 @@ function App() {
   }, [theme, icons])
   const [selectedSeries, setSelectedSeries] = useState<string | null>(null)
   const [selectedGame, setSelectedGame] = useState<number | null>(null)
+  const [planningRoute, setPlanningRoute] = useState<PlannedRoute | null>(null)
+  const [setupOpen, setSetupOpen] = useState(false)
+  const [focusPlanOnOpen, setFocusPlanOnOpen] = useState(false)
   const [seriesError, setSeriesError] = useState<string | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
   const [backtestStats, setBacktestStats] = useState<{
@@ -143,18 +150,18 @@ function App() {
       prevSeriesRef.current = selectedSeries
       setNotesData(null)
     }
-    if (!selectedSeries || !manifestNotes) return
+    if (planningRoute || !selectedSeries || !manifestNotes) return
     let cancelled = false
     loadNotes(selectedSeries, manifestNotes).then((data) => {
       if (!cancelled) setNotesData(data)
     })
     return () => { cancelled = true }
-  }, [selectedSeries, manifestNotes])
+  }, [planningRoute, selectedSeries, manifestNotes])
 
   // Load series file (draft + plans) when selected
   const [seriesWithPlans, setSeriesWithPlans] = useState<SeriesWithPlans | null>(null)
   useEffect(() => {
-    if (!selectedSeries) return
+    if (!selectedSeries || planningRoute) return
     let cancelled = false
     loadSeries(selectedSeries).then((data) => {
       if (cancelled) return
@@ -162,7 +169,7 @@ function App() {
       setSeriesError(data ? null : 'Series not found')
     })
     return () => { cancelled = true }
-  }, [selectedSeries])
+  }, [selectedSeries, planningRoute])
 
   // The plan source: computed in full mode, read from the series file in demo mode
   // The loaded file counts only while it is the selected series. Nothing clears it on a hash change,
@@ -177,6 +184,10 @@ function App() {
   }, [load])
   const featuredIds = useMemo(() => new Set(featured.map((e) => e.seriesId)), [featured])
 
+  const setupData = useMemo(() => load.state === 'ready' && load.mode === 'full'
+    ? planningSetupData(load.index, load.teamMap, load.playerMap, load.picks)
+    : null, [load])
+
   const planFor = useMemo(
     () => buildPlanFor(load, loadedModel, seriesDraft, seriesWithPlans),
     [load, loadedModel, seriesDraft, seriesWithPlans],
@@ -185,7 +196,16 @@ function App() {
   // 6: Restore from URL hash on load and on hashchange; default to most recent best-of-five
   useEffect(() => {
     const handleHash = () => {
-      const { seriesId, gameNumber } = parseHash()
+      const { seriesId, gameNumber, plan } = parseHash()
+      if (plan) {
+        setPlanningRoute(plan)
+        setSetupOpen(false)
+        setSelectedSeries(null)
+        setSelectedGame(null)
+        setSeriesError(null)
+        return
+      }
+      setPlanningRoute(null)
       if (seriesId) {
         setSelectedSeries(seriesId)
         setSelectedGame(gameNumber)
@@ -212,8 +232,19 @@ function App() {
     return () => window.removeEventListener('hashchange', handleHash)
   }, [load, featured])
 
+  useEffect(() => {
+    if (!focusPlanOnOpen || !planningRoute || !loadedModel) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById('planned-practice')?.focus()
+      setFocusPlanOnOpen(false)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusPlanOnOpen, planningRoute, loadedModel])
+
   const loadSeriesCallback = useCallback(
     (seriesId: string) => {
+      setPlanningRoute(null)
+      setSetupOpen(false)
       setSelectedSeries(seriesId)
       setSelectedGame(null)
       setSeriesError(null)
@@ -231,6 +262,15 @@ function App() {
     },
     [],
   )
+
+  const startPlanning = (setup: PlannedSetup) => {
+    setSetupOpen(false)
+    setFocusPlanOnOpen(true)
+    setPlanningRoute(setup)
+    setSelectedSeries(null)
+    setSelectedGame(null)
+    setPlanHash(setup)
+  }
 
   if (load.state !== 'ready') {
     return (
@@ -289,6 +329,7 @@ function App() {
                   teamMap={load.teamMap}
                   selectedId={selectedSeries}
                   onSelect={loadSeriesCallback}
+                  onPlanNew={load.mode === 'full' ? () => { setSetupOpen(true); setPanelOpen(false) } : undefined}
                 />
               </div>
             )}
@@ -297,7 +338,23 @@ function App() {
           <HeaderSwitches icons={icons} theme={theme} onIcons={chooseIcons} onTheme={chooseTheme} />
         </div>
 
-        {selectedSeries && seriesDraft ? (
+        {setupOpen && setupData ? (
+          <PlanSetup
+            data={setupData}
+            onStart={startPlanning}
+            onCancel={() => {
+              setSetupOpen(false)
+              requestAnimationFrame(() => seriesSelectorRef.current?.focus())
+            }}
+          />
+        ) : planningRoute && setupData ? (
+          <PlannedBoard
+            key={JSON.stringify(planningRoute)}
+            setup={{ ...planningRoute, asOf: setupData.asOf }}
+            load={load}
+            model={loadedModel}
+          />
+        ) : selectedSeries && seriesDraft ? (
           <SeriesBoard
             key={`${seriesDraft.seriesId}-${selectedGame}`}
             draft={seriesDraft}

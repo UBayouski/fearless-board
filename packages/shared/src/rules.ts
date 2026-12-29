@@ -155,11 +155,19 @@ export function lineupBefore(draft: SeriesDraft, gameNumber: number): LineupResu
   // Build lineup from the effective game
   for (const teamId of draft.teamIds) {
     const teamPicks = effectiveGame.picks.filter(p => p.teamId === teamId)
-    lineup[teamId] = teamPicks.map(p => ({
-      playerId: p.playerId,
-      playerName: p.playerName,
-      role: null, // role comes from manifest
-    }))
+    if (effectiveGame.picks.length === 0 && draft.roster?.[teamId]) {
+      lineup[teamId] = draft.roster[teamId].map(playerId => ({
+        playerId,
+        playerName: draft.playerNames?.[playerId] ?? playerId,
+        role: null, // role comes from manifest
+      }))
+    } else {
+      lineup[teamId] = teamPicks.map(p => ({
+        playerId: p.playerId,
+        playerName: p.playerName,
+        role: null, // role comes from manifest
+      }))
+    }
   }
 
   // Check if lineup changed between any two earlier games, per team

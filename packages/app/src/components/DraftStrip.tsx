@@ -28,6 +28,8 @@ export function DraftStrip({
   onReplay,
   onReplayCancel,
   onReplayNext,
+  planned = false,
+  onRecord,
 }: {
   draft: SeriesDraft
   gameNumber: number
@@ -48,6 +50,8 @@ export function DraftStrip({
   onReplay: () => void
   onReplayCancel: () => void
   onReplayNext: () => void
+  planned?: boolean
+  onRecord?: () => void
 }) {
   const { teamMap, championMap } = useUi()
   // Phones show a compact bar; the slots and the less used controls open on demand
@@ -99,11 +103,14 @@ export function DraftStrip({
             {replayConfirm && <button type="button" className="ghost" onClick={onReplayCancel}>Cancel</button>}
           </>
         )}
+        {planned && actions.length === DRAFT_ORDER.length && onRecord && (
+          <button type="button" className="primary" onClick={onRecord}>Record as game {gameNumber}</button>
+        )}
         <button type="button" className="ghost order-toggle" aria-expanded={orderOpen} aria-controls="draft-order" onClick={() => setOrderOpen(open => !open)}>
           {orderOpen ? 'Less' : `Draft order, ${actions.length} of ${DRAFT_ORDER.length}`}
         </button>
         <button type="button" className="ghost more" onClick={onExit}>Exit practice</button>
-        <button type="button" className="ghost more" onClick={onReveal}>Reveal game {gameNumber}</button>
+        {!planned && <button type="button" className="ghost more" onClick={onReveal}>Reveal game {gameNumber}</button>}
         {actions.length === 0 && !inReplay && (
           <div className="seg more" role="group" aria-label="Team that acts first">
             {draft.teamIds.map(teamId => (

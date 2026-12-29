@@ -85,6 +85,10 @@ Stop and report. Describe what you saw in a browser at a wide width and at 390 p
 
 ## Section 3: the prep sheet
 
+0. **Two fixes from the section 2 review (2026-12-29), before the sheet.**
+   - **Default matchup.** The setup screen now opens on the two teams that played most recently. In the current data that is Maryville University vs Disguised, a poor first impression for a coach. Default team A to Cloud9 (team id `47351`) when it is in the team list, and team B to the opponent of Cloud9's most recent series in the list. Fall back to the current rule when Cloud9 is not listed. Update the setup test.
+   - **Title line.** The line above the planned board's title reads "Planned series, planning, game 1", and the orange line below the score repeats "Planned series". Give the planned series a stage text that does not repeat itself, so the top line reads "Planned series, game 1". Keep the orange "Planned series, data up to {date}" line.
+
 1. **Latest tendencies.** The tendencies from `docs/opponent-tendencies.md` are stored per series, as of each series' start. A planned series needs each team's tendencies as of the "as of" date.
    - Have the pipeline write one file, `data/tendencies.json`: team id to `TeamTendencies`, computed with the same function over all series in the data.
    - Allow exactly that file in `scripts/check-site.mjs`, and add a case to `scripts/site.test.mjs`.

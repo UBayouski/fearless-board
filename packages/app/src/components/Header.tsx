@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { PlayerRef, SeriesDraft } from '@fearless-board/shared'
+import type { GameDraft, PlayerRef, SeriesDraft } from '@fearless-board/shared'
 import { capitalise, useUi } from '../ui'
 import { ChampIcon, ChampName } from './ChampIcon'
 import { picksByTeamInRoleOrder } from './gamePicks'
@@ -59,6 +59,8 @@ export function BurnTrack({
   burnedCount,
   playerMap,
   onSelectGame,
+  planned = false,
+  plannedComplete = false,
 }: {
   draft: SeriesDraft
   gameNumber: number
@@ -67,10 +69,29 @@ export function BurnTrack({
   burnedCount: number
   playerMap: Map<string, PlayerRef>
   onSelectGame: (gameNumber: number) => void
+  planned?: boolean
+  plannedComplete?: boolean
 }) {
   const { teamMap, icons } = useUi()
   const strip = useRef<HTMLElement>(null)
   const revealed = view === 'reveal'
+  const renderPicks = (byTeam: Map<string, GameDraft['picks']> | null, winnerTeamId: string | null) => {
+    if (!byTeam || revealed) return null
+    return draft.teamIds.map(teamId => (
+      <div key={teamId} className="burnrow">
+        <b className={winnerTeamId === teamId ? 'won' : ''}>
+          {teamMap.get(teamId)?.name ?? teamId}
+        </b>
+        <div className="chips">
+          {(byTeam.get(teamId) ?? []).map(pick => (
+            <span key={pick.championId} className="chip">
+              {icons ? <ChampIcon id={pick.championId} named /> : <span><ChampName id={pick.championId} /></span>}
+            </span>
+          ))}
+        </div>
+      </div>
+    ))
+  }
 
   // On narrow screens the strip scrolls sideways inside its own box: keep the current game in view
   useEffect(() => {
@@ -87,8 +108,9 @@ export function BurnTrack({
       style={{ gridTemplateColumns: `repeat(${draft.games.length}, minmax(0, 1fr))` }}
     >
       {draft.games.map((g) => {
-        const current = g.gameNumber === gameNumber
-        const played = g.gameNumber < gameNumber || (current && revealed)
+        const isCurrent = g.gameNumber === gameNumber
+        const current = isCurrent && !plannedComplete
+        const played = g.gameNumber < gameNumber || (isCurrent && (revealed || plannedComplete))
         const winner = g.winnerTeamId ? teamMap.get(g.winnerTeamId)?.name ?? g.winnerTeamId : null
         const heading = (
           <h3>
@@ -97,6 +119,15 @@ export function BurnTrack({
             {current && !revealed && <em>{view === 'draft' ? 'draft in progress' : 'planning now'}</em>}
           </h3>
         )
+        const picks = played ? picksByTeamInRoleOrder(g.picks, playerMap) : null
+        if (plannedComplete && isCurrent) {
+          return (
+            <div key={g.gameId} className="game now">
+              {heading}
+              {renderPicks(picks, g.winnerTeamId)}
+            </div>
+          )
+        }
         if (current) {
           return (
             <div key={g.gameId} className="game now" aria-current="step">
@@ -110,24 +141,20 @@ export function BurnTrack({
             </div>
           )
         }
-        const picks = played ? picksByTeamInRoleOrder(g.picks, playerMap) : null
+        if (planned) {
+          return (
+            <div key={g.gameId} className="game">
+              {heading}
+              {renderPicks(picks, g.winnerTeamId)}
+            </div>
+          )
+        }
         // A later game opens once the current one is revealed; earlier games are always open
         const reachable = g.gameNumber < gameNumber || (revealed && g.gameNumber === gameNumber + 1)
         return (
           <button key={g.gameId} type="button" className="game" disabled={!reachable} onClick={() => onSelectGame(g.gameNumber)}>
             {heading}
-            {picks && !revealed && draft.teamIds.map(teamId => (
-              <div key={teamId} className="burnrow">
-                <b className={g.winnerTeamId === teamId ? 'won' : ''}>{teamMap.get(teamId)?.name ?? teamId}</b>
-                <div className="chips">
-                  {(picks.get(teamId) ?? []).map(pick => (
-                    <span key={pick.championId} className="chip">
-                      {icons ? <ChampIcon id={pick.championId} named /> : <span><ChampName id={pick.championId} /></span>}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))}
+            {renderPicks(picks, g.winnerTeamId)}
           </button>
         )
       })}

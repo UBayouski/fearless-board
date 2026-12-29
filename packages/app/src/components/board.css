@@ -33,6 +33,7 @@ button:focus-visible, summary:focus-visible, h2:focus-visible { outline: 3px sol
 .details { text-align: center; color: var(--muted); font-size: 14px; margin: 4px 0 0; }
 .details b { color: var(--ink); font-weight: 700; }
 .state { text-align: center; font-size: 15px; font-weight: 700; margin: 8px 0 14px; }
+.planned-label { margin: 4px 0 8px; text-align: center; color: var(--ember); font-size: 13px; font-weight: 600; }
 
 /* Burn track: the series as one strip */
 .track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }

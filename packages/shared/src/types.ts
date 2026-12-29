@@ -76,6 +76,19 @@ export interface TeamTendencies {
   ]
 }
 
+export interface RoleCount {
+  total45: number
+  totalAll: number
+  champions: Record<string, [number, number]>
+}
+
+export type RoleCounts = Record<string, RoleCount>
+
+export interface RoleContext {
+  roleCounts: RoleCounts
+  championsSeen: string[]
+}
+
 export interface SeriesDraft {
   seriesId: string
   event: string
@@ -83,8 +96,12 @@ export interface SeriesDraft {
   scheduledStart: string
   teamIds: [string, string]
   games: GameDraft[]
+  /** Selected roster for a planned series whose first game has not been played. */
+  roster?: Record<string, string[]>
+  /** Manifest display names for players in `roster`. */
+  playerNames?: Record<string, string>
   /** Per-role pick counts as of this series start (from pipeline). */
-  roleCounts?: Record<string, { total45: number; totalAll: number; champions: Record<string, [number, number]> }>
+  roleCounts?: RoleCounts
   /** Champion IDs seen in any series before this one. */
   championsSeen?: string[]
   /** Team draft tendencies computed only from earlier series. */

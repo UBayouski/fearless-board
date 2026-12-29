@@ -2,7 +2,7 @@
 // Extracted from index.ts per docs/refactor.md section 5.
 
 import type { SeriesDraft, Role, PickRow, PickModel, PickExample } from '@fearless-board/shared'
-import { pickFeatures, trainPickModel, pickLikelihoods, burnedChampions, playerPool, crediblePool } from '@fearless-board/shared'
+import { pickFeatures, trainPickModel, pickLikelihoods, burnedChampions, playerPool, crediblePool, roleContextAsOf } from '@fearless-board/shared'
 
 interface SeriesMeta {
   allChampionIds: Set<string>
@@ -64,14 +64,10 @@ export function trainAndEvaluate(
 
   for (const draft of drafts) {
     const seriesDate = draft.scheduledStart
-
-    // Build allChampionIds: every champion picked in any series before this one
-    const allChampionIds = new Set<string>()
-    for (const p of allPicks) {
-      if (p.scheduledStart < seriesDate) {
-        allChampionIds.add(p.championId)
-      }
-    }
+    const context = draft.roleCounts && draft.championsSeen
+      ? { roleCounts: draft.roleCounts, championsSeen: draft.championsSeen }
+      : roleContextAsOf(allPicks, playerRole, seriesDate)
+    const allChampionIds = new Set(context.championsSeen)
 
     // Skip if fewer than 80 champions have appeared (per spec)
     if (allChampionIds.size < 80) {
@@ -79,36 +75,24 @@ export function trainAndEvaluate(
       continue
     }
 
-    // Build role-level pick counts for this series
-    const cutoff45 = Date.parse(seriesDate) - 45 * 24 * 60 * 60 * 1000
     const rolePicks45Map = new Map<Role, Map<string, number>>()
     const rolePicksAllMap = new Map<Role, Map<string, number>>()
     const totalRole45Map = new Map<Role, number>()
     const totalRoleAllMap = new Map<Role, number>()
 
     for (const role of ['top', 'jungle', 'mid', 'bot', 'support'] as Role[]) {
+      const counts = context.roleCounts[role]
+      if (!counts) continue
       const p45 = new Map<string, number>()
       const pAll = new Map<string, number>()
-      let t45 = 0, tAll = 0
-
-      for (const p of allPicks) {
-        if (p.scheduledStart >= seriesDate) continue
-        const pr = playerRole.get(p.playerId)
-        if (pr !== role) continue
-
-        const c = p.championId
-        pAll.set(c, (pAll.get(c) ?? 0) + 1)
-        tAll++
-        if (Date.parse(p.scheduledStart) >= cutoff45) {
-          p45.set(c, (p45.get(c) ?? 0) + 1)
-          t45++
-        }
+      for (const [championId, [n45, nAll]] of Object.entries(counts.champions)) {
+        if (n45 > 0) p45.set(championId, n45)
+        if (nAll > 0) pAll.set(championId, nAll)
       }
-
       rolePicks45Map.set(role, p45)
       rolePicksAllMap.set(role, pAll)
-      totalRole45Map.set(role, t45)
-      totalRoleAllMap.set(role, tAll)
+      totalRole45Map.set(role, counts.total45)
+      totalRoleAllMap.set(role, counts.totalAll)
     }
 
     seriesMeta.set(draft.seriesId, { allChampionIds, rolePicks45: rolePicks45Map, rolePicksAll: rolePicksAllMap, totalRole45: totalRole45Map, totalRoleAll: totalRoleAllMap })

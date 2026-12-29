@@ -4,7 +4,7 @@ import { existsSync, writeFileSync, mkdirSync, readdirSync, readFileSync } from 
 import { resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import type { SeriesDraft, GameDraft, PlayerPick, Side, DraftAction, Manifest, SeriesIndexEntry, CompactPicks, Role, PickRow, CalibrationBin } from '@fearless-board/shared'
-import { backtest, burnedChampions, calibrateModel, pickFeatures, teamTendencies } from '@fearless-board/shared'
+import { backtest, burnedChampions, calibrateModel, pickFeatures, roleContextAsOf, teamTendencies } from '@fearless-board/shared'
 import { championIcon, DDRAGON_VERSION } from './championIcon.ts'
 import { printModelGroups, trainAndEvaluate } from './model.ts'
 import { runBacktests } from './backtests.ts'
@@ -809,6 +809,14 @@ const { games: backtestGames, summary: backtestSummary } = backtest(drafts, allP
 
 const splitDate = '2026-01-01'
 
+// Attach the shared as-of context once so training and the app use identical counts.
+console.log('Attaching role context to series...')
+for (const draft of drafts) {
+  const context = roleContextAsOf(allPicks, playerRole, draft.scheduledStart)
+  draft.roleCounts = context.roleCounts
+  draft.championsSeen = context.championsSeen
+}
+
 // Train and evaluate model (extracted to model.ts)
 const training = trainAndEvaluate(drafts, allPicks, playerRole, splitDate)
 const { evalModel, finalModel, modelGroups, testMeanLL, seriesMeta } = training
@@ -816,36 +824,9 @@ const { evalModel, finalModel, modelGroups, testMeanLL, seriesMeta } = training
 // Write model.json
 writeFileSync(resolve(outputDir, 'model.json'), JSON.stringify(finalModel))
 
-// Attach roleCounts and championsSeen to in-memory drafts and write series files
-console.log('Attaching role counts to series and writing files...')
+// Attach tendencies and write series files
+console.log('Attaching tendencies to series and writing files...')
 for (const draft of drafts) {
-  const meta = seriesMeta.get(draft.seriesId)
-  if (!meta) continue
-
-  const roleCountsObj: Record<string, { total45: number; totalAll: number; champions: Record<string, [number, number]> }> = {}
-  for (const role of ['top', 'jungle', 'mid', 'bot', 'support'] as Role[]) {
-    const p45 = meta.rolePicks45.get(role)
-    const pAll = meta.rolePicksAll.get(role)
-    if (!p45 && !pAll) continue
-
-    const champsObj: Record<string, [number, number]> = {}
-    const allChampIds = new Set<string>()
-    if (p45) for (const c of p45.keys()) allChampIds.add(c)
-    if (pAll) for (const c of pAll.keys()) allChampIds.add(c)
-    for (const champId of allChampIds) {
-      const n45 = p45?.get(champId) ?? 0
-      const nAll = pAll?.get(champId) ?? 0
-      champsObj[champId] = [n45, nAll]
-    }
-    roleCountsObj[role] = {
-      total45: meta.totalRole45.get(role) ?? 0,
-      totalAll: meta.totalRoleAll.get(role) ?? 0,
-      champions: champsObj,
-    }
-  }
-
-  draft.roleCounts = roleCountsObj
-  draft.championsSeen = [...meta.allChampionIds]
   const earlierSeries = drafts.filter(series => series.scheduledStart < draft.scheduledStart)
   draft.tendencies = Object.fromEntries(draft.teamIds.map(teamId => [
     teamId,

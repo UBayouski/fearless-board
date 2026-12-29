@@ -8,6 +8,7 @@ export function SeriesPicker({
   teamMap,
   selectedId,
   onSelect,
+  onPlanNew,
 }: {
   index: SeriesIndexEntry[]
   /** Series with enough player history for the forecasts and a written note; shown first and marked. */
@@ -15,6 +16,7 @@ export function SeriesPicker({
   teamMap: Map<string, TeamRef>
   selectedId: string | null
   onSelect: (id: string) => void
+  onPlanNew?: () => void
 }) {
   const [filter, setFilter] = useState('')
   // Featured first: all series only when asked for, or when the selected series is not featured
@@ -58,6 +60,7 @@ export function SeriesPicker({
 
   return (
     <div className="series-picker">
+      {onPlanNew && <button type="button" className="ghost" onClick={onPlanNew}>Plan a new series</button>}
       {!allFeatured && (
         <div className="picker-scope">
           <div className="seg" role="group" aria-label="Series shown">
