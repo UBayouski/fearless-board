@@ -80,6 +80,11 @@ Rules:
 Return JSON: { "headline": one sentence of at most 14 words naming the single most notable fact about a player's pool (for example who has lost the most of their usual picks); never the score, the game number or which team leads, "points": exactly three objects { "title", "text" } with titles "Their pools", "Our pools", "Bans and picks", each text at most 40 words }.
 `
 
+/** Difference between the rounded opponent and own threat percentages, in points. */
+export function banGapPoints(opponent: number, own: number): number {
+  return Math.round(opponent * 100) - Math.round(own * 100)
+}
+
 // ── Names helper ─────────────────────────────────────────────────────
 
 /** Maps from ID to name for champions, players, and teams. */
@@ -121,7 +126,7 @@ export function noteFacts(
   const bansToConsider: NoteBanFacts[] = []
   if (leverage) {
     for (const entry of leverage.leverage) {
-      const gap = Math.round(entry.threatFromOpponent * 100) - Math.round(entry.threatFromOwn * 100)
+      const gap = banGapPoints(entry.threatFromOpponent, entry.threatFromOwn)
       if (gap <= 2) continue
       const oppPlayer = entry.opponentHits.length > 0
         ? names.player(entry.opponentHits[0].playerId)

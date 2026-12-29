@@ -27,7 +27,7 @@ export type DraftEvent =
   | { type: 'undo' }
   | { type: 'reset' }
   | { type: 'setFirstTeam'; teamId: string }
-  | { type: 'startReplay'; actions: DraftActionInput[] }
+  | { type: 'startReplay'; actions: DraftActionInput[]; firstTeamId?: string }
   | { type: 'replayNext' }
 
 /** Context needed by the reducer to validate events. */
@@ -134,10 +134,22 @@ export function draftReducer(
     }
 
     case 'startReplay': {
+      const firstTeamId = event.firstTeamId ?? session.firstTeamId
+      const secondTeamId = ctx.teamIds.find(id => id !== firstTeamId)
+      const remaining: DraftActionInput[] = []
+      for (const [index, action] of event.actions.entries()) {
+        const slot = DRAFT_ORDER[index]
+        if (!slot) break
+        const expectedTeamId = slot[0] === '1' ? firstTeamId : secondTeamId
+        const expectedType = slot[2] === 'b' ? 'ban' : 'pick'
+        if (action.teamId !== expectedTeamId || action.type !== expectedType) break
+        remaining.push(action)
+      }
       return {
         ...session,
+        firstTeamId,
         actions: [],
-        replay: { remaining: event.actions },
+        replay: { remaining },
       }
     }
 

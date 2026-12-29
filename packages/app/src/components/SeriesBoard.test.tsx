@@ -3,7 +3,7 @@ import React from 'react'
 import { SeriesBoard } from './SeriesBoard'
 import { UiContext } from '../ui'
 import { renderToString } from './renderHtml'
-import type { GamePlan } from '@fearless-board/shared'
+import { banGapPoints, type GamePlan } from '@fearless-board/shared'
 import { board, championMap, decodedPlanFor, draft, leveragePlanFor, planFor, playerMap, sessionAfter, teamMap } from './boardFixture'
 
 /** The page without the unrounded widths of the comfort bars (a style value, not text). */
@@ -17,7 +17,38 @@ const count = (html: string, needle: string) => html.split(needle).length - 1
 const PICK_BUTTON = '<button type="button" class="tile'
 const PLAYER_NAMES = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'].map(n => `Player ${n}`)
 
+function planWithRoundedBanGaps(): GamePlan {
+  const plan = leveragePlanFor(3)!
+  const advice = plan.leverage.get('tA')!
+  const [gapExample, thresholdExample] = advice.leverage
+  const leverage = [
+    { ...gapExample, championId: 'c8', threatFromOpponent: 0.3126, threatFromOwn: 0.2362 },
+    { ...thresholdExample, championId: 'c9', threatFromOpponent: 0.3149, threatFromOwn: 0.2851 },
+  ]
+  return { ...plan, leverage: new Map(plan.leverage).set('tA', { ...advice, leverage }) }
+}
+
 describe('SeriesBoard: planning', () => {
+  it('shows the note-rounded ban gap in the side column', async () => {
+    const gapPlan = planWithRoundedBanGaps()
+    expect(banGapPoints(0.3126, 0.2362)).toBe(7)
+
+    const html = await renderToString(board({ selectedGame: 3, planFor: () => gapPlan }))
+    const bansSection = html.match(/<section><h3>Bans to consider<\/h3>[\s\S]*?<\/section>/u)?.[0] ?? ''
+    expect(bansSection).toContain('Champion Eight')
+    expect(bansSection).toMatch(/class="gap num">\+(?:<!-- -->)?7<\/span>/u)
+  })
+
+  it('excludes a row whose rounded gap is only two points', async () => {
+    const gapPlan = planWithRoundedBanGaps()
+    expect(banGapPoints(0.3149, 0.2851)).toBe(2)
+    expect(Math.round((0.3149 - 0.2851) * 100)).toBe(3)
+
+    const html = await renderToString(board({ selectedGame: 3, planFor: () => gapPlan }))
+    const bansSection = html.match(/<section><h3>Bans to consider<\/h3>[\s\S]*?<\/section>/u)?.[0] ?? ''
+    expect(bansSection).not.toContain('Champion Nine')
+  })
+
   it('shows the header, both teams, ten players and the forecast as plain content', async () => {
     const html = await renderToString(board({ selectedGame: 2 }))
 

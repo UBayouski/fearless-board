@@ -193,6 +193,30 @@ describe('draftReducer', () => {
     assert.strictEqual(session.replay!.remaining[0].championId, 'c1')
   })
 
+  test('startReplay changes the opener while clearing practice actions', () => {
+    let session = draftReducer(initialSession, { type: 'ban', championId: 'c1' }, ctx)
+    const actions: DraftActionInput[] = [{ type: 'ban', teamId: 'tB', championId: 'c2' }]
+
+    session = draftReducer(session, { type: 'startReplay', firstTeamId: 'tB', actions }, ctx)
+
+    assert.deepStrictEqual(session.actions, [])
+    assert.strictEqual(session.firstTeamId, 'tB')
+    assert.deepStrictEqual(session.replay, { remaining: actions })
+  })
+
+  test('startReplay stops before the first action that does not fit its slot', () => {
+    const firstAction: DraftActionInput = { type: 'ban', teamId: 'tB', championId: 'c1' }
+    const sequences: DraftActionInput[][] = [
+      [firstAction, { type: 'ban', teamId: 'tB', championId: 'c2' }],
+      [firstAction, { type: 'pick', teamId: 'tA', playerId: 'p6', championId: 'c2' }],
+    ]
+
+    for (const actions of sequences) {
+      const session = draftReducer(initialSession, { type: 'startReplay', firstTeamId: 'tB', actions }, ctx)
+      assert.deepStrictEqual(session.replay, { remaining: actions.slice(0, 1) })
+    }
+  })
+
   test('a red-first session', () => {
     const session: DraftSession = { firstTeamId: 'tB', actions: [], replay: null }
     assert.strictEqual(actingTeam(session, ['tA', 'tB']), 'tB')

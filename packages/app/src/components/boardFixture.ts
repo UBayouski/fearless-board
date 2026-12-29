@@ -130,6 +130,14 @@ export const draft: SeriesDraft = {
   championsSeen: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10'],
 }
 
+/** A separate board fixture whose real game opens with a ban by the second team. */
+export const secondTeamOpenerDraft: SeriesDraft = {
+  ...draft,
+  games: draft.games.map(game => game.gameNumber === 3
+    ? { ...game, actions: [{ order: 1, type: 'ban', teamId: 'tB', championId: 'c6' }] }
+    : game),
+}
+
 // Train a simple model
 const examples: PickExample[] = []
 for (let i = 0; i < 50; i++) {

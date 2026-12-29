@@ -396,7 +396,7 @@ export function backtestLiveDraft(
     gameNumber: number
     banningTeamId: string
     bannedChampionId: string
-    actionsBeforeBan: { type: 'ban' | 'pick'; teamId: string; championId: string; playerId?: string }[]
+    actionsBeforeBan: { type: 'ban' | 'pick'; teamId: string; championId: string }[]
     firstTeamId: string
   }
 
@@ -718,8 +718,9 @@ export function backtestLiveDraft(
 
       for (const a of ban.actionsBeforeBan) {
         condUnavailable.add(a.championId)
-        if (a.type === 'pick' && a.playerId) {
-          condPickedPlayers.add(a.playerId)
+        if (a.type === 'pick') {
+          const playerId = champToPlayer.get(a.championId)
+          if (playerId) condPickedPlayers.add(playerId)
         }
       }
 

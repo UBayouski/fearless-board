@@ -8,7 +8,7 @@ import { ChampIcon } from './ChampIcon'
 import { SeriesPicker } from './SeriesPicker'
 import { HeaderSwitches } from './HeaderSwitches'
 import { type ChampionRef, type DraftEvent, type SeriesIndexEntry } from '@fearless-board/shared'
-import { board, leveragePlanFor, sessionAfter, teamMap } from './boardFixture'
+import { board, leveragePlanFor, secondTeamOpenerDraft, sessionAfter, teamMap } from './boardFixture'
 
 // Tell React that updates are wrapped in act(), so it flushes them and does not warn
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -216,6 +216,31 @@ describe('Interaction: practice draft focus', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
     expect(toggle.textContent).toBe('Less')
     expect(container.querySelector('.strip')?.classList.contains('open')).toBe(true)
+  })
+
+  it('replays a second-team opener into that team’s ban row after a practice ban', async () => {
+    const container = await render(board({
+      selectedGame: 3,
+      draft: secondTeamOpenerDraft,
+      initialSession: sessionAfter({ type: 'ban', championId: 'c1' }),
+    }))
+    const replayButton = [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Replay the real draft')!
+
+    await act(async () => { replayButton.click() })
+    const confirmButton = [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Confirm replay')!
+    expect(confirmButton).not.toBeNull()
+
+    await act(async () => { confirmButton.click() })
+    const nextButton = [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Next action')!
+    await act(async () => { nextButton.click() })
+
+    const rowFor = (team: string) => [...container.querySelectorAll<HTMLElement>('#draft-order .slotrow')]
+      .find(row => row.querySelector('b')?.textContent === team)!
+    const alphaBan = rowFor('Team Alpha').querySelector('.slot.ban')!
+    const betaBan = rowFor('Team Beta').querySelector('.slot.ban')!
+    expect(alphaBan.classList.contains('filled')).toBe(false)
+    expect(betaBan.classList.contains('filled')).toBe(true)
+    expect(betaBan.querySelector('.v')?.textContent).toBe('Champion Six')
   })
 })
 

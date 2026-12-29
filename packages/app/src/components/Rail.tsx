@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { GamePlan, WrittenNote } from '@fearless-board/shared'
-import { pickCost, seriesOutlook } from '@fearless-board/shared'
+import { banGapPoints, pickCost, seriesOutlook } from '@fearless-board/shared'
 import { pctText, ROLES, useUi } from '../ui'
 import { ChampIcon, ChampName } from './ChampIcon'
 import { ChampionSearch } from './ChampionSearch'
@@ -59,7 +59,7 @@ export function Rail({
 
   // A ban is worth listing when the opponent's chance is clearly above the own team's
   const bans = (advice?.leverage ?? [])
-    .filter(e => Math.round((e.threatFromOpponent - e.threatFromOwn) * 100) > 2)
+    .filter(e => banGapPoints(e.threatFromOpponent, e.threatFromOwn) > 2)
     .slice(0, banTurn ? BANS_ON_BAN_TURN : BANS_SHOWN)
   const denial = (advice?.denial ?? []).slice(0, 3)
 
@@ -74,7 +74,7 @@ export function Rail({
           <>
             <ChampIcon id={e.championId} />
             <span className="nm"><ChampName id={e.championId} /></span>
-            <span className="gap num">+{Math.round((e.threatFromOpponent - e.threatFromOwn) * 100)}</span>
+            <span className="gap num">+{banGapPoints(e.threatFromOpponent, e.threatFromOwn)}</span>
             <span className="why">{from} {pctText(e.threatFromOpponent)}, your side {pctText(e.threatFromOwn)}</span>
           </>
         )

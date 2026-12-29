@@ -94,9 +94,7 @@ export function SeriesBoard({
       setReplayConfirm(true)
       return
     }
-    const firstTeam = firstTeamOfGame(realGameActions)
-    if (firstTeam) dispatch({ type: 'setFirstTeam', teamId: firstTeam })
-    dispatch({ type: 'startReplay', actions: realGameActions })
+    dispatch({ type: 'startReplay', actions: realGameActions, firstTeamId: firstTeamOfGame(realGameActions) ?? undefined })
     setReplayConfirm(false)
   }
 
