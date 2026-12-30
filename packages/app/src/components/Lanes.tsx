@@ -38,7 +38,8 @@ export function Board({
   labelSuffix?: string
 }) {
   const rows: Row[] = plan.unknownRolePlayers.some(([, players]) => players.length > 0) ? [...ROLES, 'unknown'] : [...ROLES]
-  const label = (row: Row) => (row === 'unknown' ? 'role unknown' : row) + labelSuffix
+  const roleLabel = (row: Row) => row === 'unknown' ? 'role unknown' : row
+  const label = (row: Row) => roleLabel(row) + labelSuffix
   const cell = (row: Row, t: 0 | 1, i: number) => {
     const side: Side = t === 0 ? 'left' : 'right'
     const player = playerAt(plan, teamIds[t], row)
@@ -46,10 +47,10 @@ export function Board({
   }
   return (
     <div>
-      <nav className="roles" aria-label="Role">
+      <nav className="roles" aria-label={`Role${labelSuffix}`}>
         {rows.map(row => (
           <button key={row} type="button" aria-pressed={row === activeRole} onClick={() => onRole(row)}>
-            {label(row)}
+            {roleLabel(row)}
           </button>
         ))}
       </nav>
@@ -57,7 +58,7 @@ export function Board({
         {rows.map((row, i) => (
           <section key={row} className={`lanes${row === activeRole ? ' active' : ''}`} aria-label={label(row)}>
             {cell(row, 0, i)}
-            <div className="spine" aria-hidden="true">{label(row)}</div>
+            <div className="spine" aria-hidden="true">{roleLabel(row)}</div>
             {cell(row, 1, i)}
           </section>
         ))}

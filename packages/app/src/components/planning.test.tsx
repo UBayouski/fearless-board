@@ -625,4 +625,28 @@ describe('Planned board', () => {
     expect(container.querySelector('button')?.textContent).toBe('Remove last game')
     expect(document.activeElement?.id).toBe('planned-complete')
   })
+
+  it('keeps compared role labels out of visible text while naming the regions and navigations', async () => {
+    const plan = gamePlan(fixtureDraft, 3, picks, model, playerRole)
+    const container = await render(provider(React.createElement(SeriesBoard, {
+      draft: fixtureDraft,
+      planFor: () => plan,
+      playerMap,
+      selectedGame: 3,
+      onSelectGame: () => {},
+    })))
+
+    await act(async () => {
+      [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Reveal game 3')!.click()
+    })
+    const comparison = [...container.querySelectorAll<HTMLDetailsElement>('details')]
+      .find(details => details.querySelector('summary')?.textContent === 'Compare with forecasts')!
+    await act(async () => { comparison.querySelector('summary')!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+
+    expect(comparison.open).toBe(true)
+    expect(container.textContent?.toLowerCase()).not.toContain('compared with forecasts')
+    expect(container.querySelector('section.lanes[aria-label="top, compared with forecasts"]')).not.toBeNull()
+    expect([...container.querySelectorAll<HTMLElement>('nav.roles')].map(nav => nav.getAttribute('aria-label')))
+      .toEqual(['Role', 'Role, compared with forecasts'])
+  })
 })
