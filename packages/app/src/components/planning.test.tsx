@@ -184,14 +184,14 @@ const tendenciesFixture: Record<string, TeamTendencies> = {
   },
 }
 
-function prepSheet(plan = prepPlan()) {
+function prepSheet(plan = prepPlan(), tendencies = tendenciesFixture) {
   return provider(React.createElement(PrepSheet, {
     draft: fixtureDraft,
     plan,
     gameNumber: 3,
     teamId: 'tA',
     asOf: setup.asOf,
-    tendencies: tendenciesFixture,
+    tendencies,
     onClose: () => {},
   }))
 }
@@ -323,6 +323,10 @@ describe('Planned board', () => {
     expect(text).toContain('Player Six (top):')
     expect(text).toContain('Champion Six +7 points')
     expect(text).toContain('Phase 1 bans (12 games): Champion Five 6 of 12')
+    const habits = [...container.querySelectorAll<HTMLElement>('.prep-sheet-block')]
+      .find(block => block.querySelector('h2')?.textContent === 'Team Beta habits')!
+    expect(habits.querySelector('p')?.textContent).toBe('12 games, 2024-12-01–2025-01-20')
+    expect(habits.textContent).not.toMatch(/\b(valid|skipped|window)\b/iu)
     expect(container.querySelectorAll('.prep-sheet img')).toHaveLength(0)
   })
 
@@ -337,8 +341,24 @@ describe('Planned board', () => {
     })
 
     expect(writeText).toHaveBeenCalledOnce()
-    expect(writeText.mock.calls[0]?.[0]).toContain('Bans to consider for Team Alpha\nChampion Six +7 points')
+    const copied = writeText.mock.calls[0]?.[0] ?? ''
+    expect(copied).toContain('Team Beta habits\n12 games, 2024-12-01–2025-01-20')
+    expect(copied).not.toMatch(/\b(valid|skipped|window)\b/iu)
+    expect(copied).toContain('Bans to consider for Team Alpha\nChampion Six +7 points')
     expect(container.textContent).toContain('Prep sheet copied.')
+  })
+
+  it.each(['from', 'to'] as const)('omits the date range when the %s date is missing', async missing => {
+    const tendencies = {
+      ...tendenciesFixture,
+      tB: { ...tendenciesFixture.tB!, [missing]: null },
+    }
+    const container = await render(prepSheet(prepPlan(), tendencies))
+    const habits = [...container.querySelectorAll<HTMLElement>('.prep-sheet-block')]
+      .find(block => block.querySelector('h2')?.textContent === 'Team Beta habits')!
+
+    expect(habits.querySelector('p')?.textContent).toBe('12 games')
+    expect(habits.textContent).not.toContain('date unknown')
   })
 
   it('selects the rendered prep sheet when clipboard access is refused', async () => {

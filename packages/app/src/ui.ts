@@ -21,6 +21,10 @@ export function pctText(probability: number): string {
   return rounded === 0 && probability > 0 ? '<1%' : `${rounded}%`
 }
 
+export function gamesWithDateRangeText(games: number, from: string | null, to: string | null): string {
+  return from && to ? `${games} games, ${from.slice(0, 10)}–${to.slice(0, 10)}` : `${games} games`
+}
+
 export const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 export const ROLES = ['top', 'jungle', 'mid', 'bot', 'support'] as const

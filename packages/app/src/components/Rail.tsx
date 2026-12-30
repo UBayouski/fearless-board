@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { ChampionTendency, GamePlan, TeamTendencies, WrittenNote } from '@fearless-board/shared'
 import { banGapPoints, pickCost, seriesOutlook } from '@fearless-board/shared'
-import { pctText, ROLES, useUi } from '../ui'
+import { gamesWithDateRangeText, pctText, ROLES, useUi } from '../ui'
 import { ChampIcon, ChampName } from './ChampIcon'
 import { ChampionSearch } from './ChampionSearch'
 import type { BoardView } from './Header'
@@ -199,7 +199,7 @@ function OpponentHabits({ name, habits, burned }: { name: string; habits: TeamTe
       <details className="fold">
         <summary>
           {name} habits
-          <span className="habit-range">{habits.games} games{habits.from && habits.to && `, ${habits.from.slice(0, 10)}–${habits.to.slice(0, 10)}`}</span>
+          <span className="habit-range">{gamesWithDateRangeText(habits.games, habits.from, habits.to)}</span>
         </summary>
         {habits.games < 5 ? <p className="soft">Too few earlier games to show habits.</p> : (
           <>

@@ -1,6 +1,6 @@
 import type { GamePlan, SeriesDraft, TeamTendencies } from '@fearless-board/shared'
 import { banGapPoints } from '@fearless-board/shared'
-import { pctText, PLANNING_PICKS, ROLES } from '../ui'
+import { gamesWithDateRangeText, pctText, PLANNING_PICKS, ROLES } from '../ui'
 import { selectBanAdvice, selectDenialAdvice } from './railAdvice'
 
 export interface PrepSheetBlock {
@@ -61,7 +61,7 @@ export function buildPrepSheetBlocks({
 
   const habits = tendencies[opponent]
   const habitLines = habits ? [
-    `${habits.games} valid games, ${habits.skipped} skipped; ${habits.from?.slice(0, 10) ?? 'date unknown'} to ${habits.to?.slice(0, 10) ?? 'date unknown'}; ${habits.window} window`,
+    gamesWithDateRangeText(habits.games, habits.from, habits.to),
     `Phase 1 bans (${habits.games} games): ${formatTendencies(habits.phase1Bans, habits.games, championName)}`,
     `Phase 2 bans (${habits.games} games): ${formatTendencies(habits.phase2Bans, habits.games, championName)}`,
     `First pick when acting first (${habits.firstPicks.whenFirst.games} games): ${formatTendencies(habits.firstPicks.whenFirst.champions, habits.firstPicks.whenFirst.games, championName)}`,
