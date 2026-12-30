@@ -43,6 +43,7 @@ afterEach(() => {
     mounted.clear()
   })
   document.body.innerHTML = ''
+  document.documentElement.removeAttribute('data-theme')
   localStorage.clear()
   vi.restoreAllMocks()
 })
@@ -322,7 +323,7 @@ describe('Planned board', () => {
     expect(container.querySelector('.planned-label')?.textContent).toBe(`Planned series, data up to ${setup.asOf}`)
   })
 
-  it('renders every prep sheet block from the current plan and tendencies', async () => {
+  it('renders the structured paper from the current plan and tendencies', async () => {
     const plan = prepPlan()
     const container = await render(provider(React.createElement(SeriesBoard, {
       draft: fixtureDraft,
@@ -334,37 +335,125 @@ describe('Planned board', () => {
       plannedAsOf: setup.asOf,
       plannedTendencies: tendenciesFixture,
     })))
+    const trigger = [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Prep sheet')
+    expect(trigger).toBeDefined()
     await act(async () => {
-      [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Prep sheet')?.click()
+      trigger?.click()
     })
-    const text = container.textContent ?? ''
+    const paper = container.querySelector<HTMLElement>('.prep-sheet-paper')!
+    const text = paper.textContent ?? ''
 
     for (const heading of [
-      'Test',
+      'Act on this',
       'Burned so far',
       'Lane by lane',
-      'Bans to consider for Team Alpha',
+      'Bans to consider',
       'Picks that also deny',
-      'Team Beta habits',
+      'How Team Beta drafts as the series goes on',
+      'Draft plan',
     ]) expect(text).toContain(heading)
-    expect(text).toContain('Game 1: Team Alpha: Champion Three')
-    expect(text).toContain('Team Beta: Champion Four')
-    expect(text).toContain('Team Beta, Player Six:')
-    expect(text).toContain('Champion Six +7 points')
-    expect(text).toContain('Phase 1 bans (12 games): Champion Five 6 of 12')
-    expect(text).toContain('Team Beta 31% (Player Six) vs Team Alpha 24%')
-    expect(text).toContain('Champion Eight +4 points: Team Beta 25% vs Team Alpha 21%')
+    expect(text).toContain('Game 1')
+    expect(text).toContain('Champion Three')
+    expect(text).toContain('Champion Four')
+    expect(text).toContain('Player Six')
+    expect(text).toContain('+7 pts')
+    expect(text).toContain('Team Beta 31%')
     expect(text).not.toContain('no player reaches 5%')
     expect(text).toContain('denies Team Beta 27% (Player Six)')
     expect(container.querySelector('.rail')?.textContent).toContain('Team Beta 31% (Player Six), your side 24%')
     expect(container.querySelector('.rail')?.textContent).toContain('Team Beta 25%, your side 21%')
     expect(container.querySelector('.rail')?.textContent).not.toContain('no player reaches 5%')
     expect(container.querySelector('.rail')?.textContent).toContain('denies Team Beta 27% (Player Six)')
-    const habits = [...container.querySelectorAll<HTMLElement>('.prep-sheet-block')]
-      .find(block => block.querySelector('h2')?.textContent === 'Team Beta habits')!
-    expect(habits.querySelector('p')?.textContent).toBe('12 games, 2024-12-01–2025-01-20')
+    const habits = paper.querySelector<HTMLElement>('.prep-sheet-habits')!
+    expect(habits.querySelector('.prep-sheet-habits-date')?.textContent).toBe('12 games, 2024-12-01–2025-01-20')
     expect(habits.textContent).not.toMatch(/\b(valid|skipped|window)\b/iu)
+    expect(paper.querySelector('.prep-sheet-draft-grid')).not.toBeNull()
+    expect(paper.querySelector('.prep-sheet-draft-team-col')).not.toBeNull()
+    expect(paper.querySelector('.prep-sheet-controls')).toBeNull()
     expect(container.querySelectorAll('.prep-sheet img')).toHaveLength(0)
+  })
+
+  it('shows zero burned champions and the empty-state wording for game one', async () => {
+    const plan = gamePlan(fixtureDraft, 1, picks, model, playerRole)
+    const container = await render(provider(React.createElement(SeriesBoard, {
+      draft: fixtureDraft,
+      planFor: () => plan,
+      playerMap,
+      selectedGame: 1,
+      onSelectGame: () => {},
+    })))
+    const trigger = [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Prep sheet')!
+
+    await act(async () => { trigger.click() })
+
+    const paper = container.querySelector<HTMLElement>('.prep-sheet-paper')!
+    expect(paper.querySelector('.prep-sheet-burn-count')?.textContent).toContain('0')
+    expect(paper.querySelector('.prep-sheet-burn-count')?.textContent).toContain('no champions burned yet')
+    expect(paper.querySelector('.prep-sheet-burned-section')?.textContent).toContain('No champions burned yet.')
+  })
+
+  it('offers the sheet on real planning boards but not in draft or reveal views', async () => {
+    const plan = prepPlan()
+    const onSelectGame = vi.fn()
+    const realProps = {
+      draft: fixtureDraft,
+      planFor: () => plan,
+      playerMap,
+      selectedGame: 3,
+      onSelectGame,
+    }
+    const real = await render(provider(React.createElement(SeriesBoard, realProps)))
+    const trigger = [...real.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Prep sheet')
+    expect(trigger).toBeDefined()
+
+    await act(async () => { trigger?.click() })
+    expect(real.querySelector('.prep-sheet-paper')?.textContent).toContain(`data before ${fixtureDraft.scheduledStart.slice(0, 10)}`)
+    await act(async () => { real.querySelector<HTMLButtonElement>('.track button.game')?.click() })
+    expect(real.querySelector('.prep-sheet')).toBeNull()
+    expect(onSelectGame).toHaveBeenCalledWith(1)
+
+    const draftBoard = await render(provider(React.createElement(SeriesBoard, realProps)))
+    await act(async () => {
+      [...draftBoard.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Practice the draft')?.click()
+    })
+    expect([...draftBoard.querySelectorAll('button')].some(button => button.textContent === 'Prep sheet')).toBe(false)
+
+    const revealBoard = await render(provider(React.createElement(SeriesBoard, realProps)))
+    await act(async () => {
+      [...revealBoard.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Reveal game 3')?.click()
+    })
+    expect([...revealBoard.querySelectorAll('button')].some(button => button.textContent === 'Prep sheet')).toBe(false)
+  })
+
+  it('focuses the paper on open, closes on Escape, and restores trigger focus', async () => {
+    const plan = prepPlan()
+    const container = await render(provider(React.createElement(SeriesBoard, {
+      draft: fixtureDraft,
+      planFor: () => plan,
+      playerMap,
+      selectedGame: 3,
+      onSelectGame: () => {},
+    })))
+    const trigger = [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Prep sheet')!
+
+    await act(async () => { trigger.click() })
+    const paper = container.querySelector<HTMLElement>('.prep-sheet-paper')!
+    expect(document.activeElement).toBe(paper)
+
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(container.querySelector('.prep-sheet')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('keeps the paper in the light scheme when the app is in dark theme', async () => {
+    document.documentElement.dataset.theme = 'dark'
+    const container = await render(prepSheet())
+    const paper = container.querySelector<HTMLElement>('.prep-sheet-paper')!
+
+    expect(paper.dataset.colorScheme).toBe('light')
+    expect(paper.style.colorScheme).toBe('light')
   })
 
   it('copies the named prep sheet blocks as text, including the selected ban rows', async () => {
@@ -396,10 +485,9 @@ describe('Planned board', () => {
       tB: { ...tendenciesFixture.tB!, [missing]: null },
     }
     const container = await render(prepSheet(prepPlan(), tendencies))
-    const habits = [...container.querySelectorAll<HTMLElement>('.prep-sheet-block')]
-      .find(block => block.querySelector('h2')?.textContent === 'Team Beta habits')!
+    const habits = container.querySelector<HTMLElement>('.prep-sheet-habits')!
 
-    expect(habits.querySelector('p')?.textContent).toBe('12 games')
+    expect(habits.querySelector('.prep-sheet-habits-date')?.textContent).toBe('12 games')
     expect(habits.textContent).not.toContain('date unknown')
   })
 

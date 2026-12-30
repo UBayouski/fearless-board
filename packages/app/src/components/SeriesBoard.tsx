@@ -75,6 +75,8 @@ export function SeriesBoard({
   const [activeRole, setActiveRole] = useState<Row>('top')
   const [compareOpen, setCompareOpen] = useState(false)
   const [prepSheetOpen, setPrepSheetOpen] = useState(false)
+  const prepSheetTrigger = useRef<HTMLButtonElement>(null)
+  const restorePrepSheetFocus = useRef(false)
 
   const currentGame = draft.games.find(g => g.gameNumber === gameNumber)
 
@@ -211,6 +213,13 @@ export function SeriesBoard({
 
   const view: BoardView = revealed ? 'reveal' : draftMode ? 'draft' : 'planning'
 
+  useEffect(() => {
+    if (!prepSheetOpen && restorePrepSheetFocus.current) {
+      restorePrepSheetFocus.current = false
+      prepSheetTrigger.current?.focus()
+    }
+  }, [prepSheetOpen])
+
   // When the view changes, the keyboard focus moves to its heading
   const heading = useRef<HTMLHeadingElement>(null)
   const firstRender = useRef(true)
@@ -293,21 +302,31 @@ export function SeriesBoard({
   // A pick or a ban removes the control that was used, so the focus goes to Undo instead of the page
   const focusUndo = () => requestAnimationFrame(() => document.getElementById('draft-undo')?.focus())
   const exitDraft = () => {
+    setPrepSheetOpen(false)
     setDraftMode(false)
     dispatch({ type: 'reset' })
     setReplayConfirm(false)
   }
   const revealGame = () => {
+    setPrepSheetOpen(false)
     // Revealing ends a practice draft: the reveal compares with the forecast from before it
     if (draftMode) exitDraft()
     setRevealed(true)
+  }
+  const closePrepSheet = () => {
+    restorePrepSheetFocus.current = true
+    setPrepSheetOpen(false)
+  }
+  const selectGame = (nextGameNumber: number) => {
+    setPrepSheetOpen(false)
+    onSelectGame(nextGameNumber)
   }
 
   return (
     <div className="series-board">
       <Scoreboard draft={draft} gameNumber={gameNumber} revealed={revealed} />
       {plannedAsOf && <p className="planned-label">Planned series, data up to {plannedAsOf}</p>}
-      <BurnTrack draft={draft} gameNumber={gameNumber} view={view} burnedCount={plan.burned.size} playerMap={playerMap} onSelectGame={onSelectGame} planned={planned} />
+      <BurnTrack draft={draft} gameNumber={gameNumber} view={view} burnedCount={plan.burned.size} playerMap={playerMap} onSelectGame={selectGame} planned={planned} />
 
       <div className="actions">
         <h2 id="view-title" tabIndex={-1} ref={heading}>
@@ -316,11 +335,11 @@ export function SeriesBoard({
         {view === 'planning' && (
           <>
             <p className="guide">{planned ? 'Five likeliest picks per player for this planned game.' : 'Five likeliest picks per player. Reveal the real draft to compare.'}</p>
-            <button id={planned ? 'planned-practice' : undefined} type="button" className="ghost" onClick={() => setDraftMode(true)}>Practice the draft</button>
+            <button id={planned ? 'planned-practice' : undefined} type="button" className="ghost" onClick={() => { setPrepSheetOpen(false); setDraftMode(true) }}>Practice the draft</button>
             {!planned && <button type="button" className="primary" onClick={revealGame}>Reveal game {gameNumber}</button>}
+            <button ref={prepSheetTrigger} type="button" className="ghost" onClick={() => setPrepSheetOpen(true)}>Prep sheet</button>
           </>
         )}
-        {planned && <button type="button" className="ghost" onClick={() => setPrepSheetOpen(true)}>Prep sheet</button>}
         {view === 'draft' && <p className="guide">Enter bans and picks. The board recomputes after each one.</p>}
         {planned && plannedGamesPlayed > 0 && onRemoveLastGame && (
           <button type="button" className="ghost" onClick={onRemoveLastGame}>Remove last game</button>
@@ -331,9 +350,9 @@ export function SeriesBoard({
               The real pick and its rank in the forecast.
               <span className="with-strip"> The five the forecast expected are shown beside it.</span>
             </p>
-            <button type="button" className="ghost" onClick={() => setRevealed(false)}>Back to planning</button>
+            <button type="button" className="ghost" onClick={() => { setPrepSheetOpen(false); setRevealed(false) }}>Back to planning</button>
             {nextGame && (
-              <button type="button" className="primary" onClick={() => onSelectGame(nextGame.gameNumber)}>
+              <button type="button" className="primary" onClick={() => selectGame(nextGame.gameNumber)}>
                 Next: game {nextGame.gameNumber}
               </button>
             )}
@@ -467,7 +486,7 @@ export function SeriesBoard({
           />
         </div>
       )}
-      {prepSheetOpen && plannedAsOf && (
+      {prepSheetOpen && view === 'planning' && (
         <PrepSheet
           draft={draft}
           plan={plan}
@@ -476,7 +495,7 @@ export function SeriesBoard({
           playerMap={playerMap}
           plannedAsOf={plannedAsOf}
           tendencies={planned ? plannedTendencies : draft.tendencies ?? {}}
-          onClose={() => setPrepSheetOpen(false)}
+          onClose={closePrepSheet}
         />
       )}
     </div>
