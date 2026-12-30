@@ -113,6 +113,17 @@ h2:focus-visible {
   box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
 }
 
+@media (max-width: 760px) {
+  .selector { position: static; }
+  .series-selector-panel {
+    top: auto;
+    right: 1rem;
+    left: 1rem;
+    width: auto;
+    margin-top: 6px;
+  }
+}
+
 .demo-line {
   margin: 0 0 0.6rem;
   padding-bottom: 0.6rem;
