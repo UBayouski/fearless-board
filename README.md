@@ -20,11 +20,11 @@ Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2 (L
 
 ![Reveal: the real picks and where the forecast ranked them](docs/img/reveal.png)
 
-**Opponent habits.** A folded "{Opponent} habits" section in the side column counts only series that ended before the one on screen. It shows repeated bans in phases 1 and 2, first picks when the opponent acts first or second, and game 1, game 2 and games 3–5 summaries of top bans, top first picks and picks new to the player. Burned champions are struck through.
+**Opponent habits.** A folded "{Opponent} habits" section in the side column counts only series that started before the one on screen. It shows repeated bans in phases 1 and 2, first picks when the opponent acts first or second, and game 1, game 2 and games 3–5 summaries of top bans, top first picks and picks new to the player. Burned champions are struck through.
 
 **Plan a new series.** In the series list, choose two teams, five players by role and best of 3 or 5. The board works before any game is played; each practice draft can be recorded as the next game, burning its champions. The plan is a shareable link kept in the browser, and opens on Cloud9 Kia against its latest opponent.
 
-**Prep sheet.** Open a printable one-page sheet with burned champions by game, the opponent's forecasts, bans to consider, picks that also deny and opponent habits. "Copy as text" gives the same information for a team chat.
+**Prep sheet.** Open a printable one-page sheet from any board in planning view. It starts with bans to consider and picks that deny the opponent, then shows both teams lane by lane (how much of each player's usual pool is burned and which picks they've never played), how the opponent drafts in games 1, 2 and 3–5 (with burned champions struck through), burned champions by game, and a draft plan to fill in. "Copy as text" gives the same information for a team chat.
 
 Light and dark themes, champion icons or names only, and a layout that works from a phone to a wide screen.
 
