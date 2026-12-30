@@ -5,7 +5,7 @@ type Pick = GameDraft['picks'][number]
 const ROLE_ORDER = ['top', 'jungle', 'mid', 'bot', 'support']
 
 /** The picks of a game by team, each team's picks in role order (unknown roles last). */
-export function picksByTeamInRoleOrder(picks: Pick[], playerMap: Map<string, PlayerRef>): Map<string, Pick[]> {
+export function picksByTeamInRoleOrder(picks: Pick[], playerMap: ReadonlyMap<string, PlayerRef>): Map<string, Pick[]> {
   const rank = (pick: Pick) => {
     const at = ROLE_ORDER.indexOf(playerMap.get(pick.playerId)?.role ?? '')
     return at === -1 ? ROLE_ORDER.length : at

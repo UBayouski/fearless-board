@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { ChampionRef, TeamRef } from '@fearless-board/shared'
+import { seriesOutlook, type ChampionRef, type GamePlan, type GamePlanPlayer, type SeriesDraft, type TeamRef } from '@fearless-board/shared'
 
 /** What every part of the board needs to show a champion or a team. */
 export interface BoardUi {
@@ -22,7 +22,25 @@ export function pctText(probability: number): string {
 }
 
 export function gamesWithDateRangeText(games: number, from: string | null, to: string | null): string {
-  return from && to ? `${games} games, ${from.slice(0, 10)}–${to.slice(0, 10)}` : `${games} games`
+  return from && to ? `${games} games, ${dateText(from)}–${dateText(to)}` : `${games} games`
+}
+
+export const dateText = (date: string) => date.slice(0, 10)
+
+export function scoreboardDetails(draft: Pick<SeriesDraft, 'event' | 'stage'>): string[] {
+  return [draft.event.replace(' - ', ' '), draft.stage.toLowerCase()].filter(Boolean)
+}
+
+export function burnedSharesFor(plan: GamePlan): Map<string, number> {
+  const shares = new Map<string, number>()
+  for (const team of seriesOutlook(plan).teams) {
+    for (const player of team.players) shares.set(player.playerId, player.burnedShare)
+  }
+  return shares
+}
+
+export function playedSet(player: GamePlanPlayer): Set<string> {
+  return new Set([...player.pool.credible, ...player.pool.burned].map(entry => entry.championId))
 }
 
 export const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)

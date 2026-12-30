@@ -5,7 +5,7 @@ import { gamesWithDateRangeText, pctText, ROLES, useUi } from '../ui'
 import { ChampIcon, ChampName } from './ChampIcon'
 import { ChampionSearch } from './ChampionSearch'
 import type { BoardView } from './Header'
-import { selectBanAdvice, selectDenialAdvice } from './railAdvice'
+import { likeliestHit, opponentChanceText, selectBanAdvice, selectDenialAdvice } from './railAdvice'
 
 /** A model id as a name: "gemini-3.8-flash" becomes "Gemini 3.8 Flash". */
 function modelName(raw: string): string {
@@ -72,13 +72,14 @@ export function Rail({
       {banTurn && <p className="hint">{name(team)} to ban: choose a row, or search above.</p>}
       {bans.length === 0 && <p className="why">No ban stands out.</p>}
       {bans.map((e) => {
-        const from = e.opponentHits[0]?.playerName ?? 'opponent'
+        const from = likeliestHit(e.opponentHits)?.playerName
+        const opponentName = opponent ? name(opponent) : 'opponent'
         const body = (
           <>
             <ChampIcon id={e.championId} />
             <span className="nm"><ChampName id={e.championId} /></span>
             <span className="gap num">+{banGapPoints(e.threatFromOpponent, e.threatFromOwn)}</span>
-            <span className="why">{from} {pctText(e.threatFromOpponent)}, your side {pctText(e.threatFromOwn)}</span>
+            <span className="why">{opponentChanceText(opponentName, pctText(e.threatFromOpponent), from)}, your side {pctText(e.threatFromOwn)}</span>
           </>
         )
         return banTurn
@@ -97,7 +98,7 @@ export function Rail({
           <span className="nm"><ChampName id={e.championId} /></span>
           <span className="gap num">{pctText(e.ownProbability)}</span>
           <span className="why">
-            for {e.ownPlayerName}, takes it from {e.opponentHits[0]?.playerName ?? 'the opponent'} ({pctText(e.threatFromOpponent)})
+            for {e.ownPlayerName}, denies {opponentChanceText(opponent ? name(opponent) : 'the opponent', pctText(e.threatFromOpponent), likeliestHit(e.opponentHits)?.playerName)}
           </span>
         </button>
       ))}

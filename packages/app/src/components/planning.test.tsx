@@ -18,6 +18,7 @@ import { UiContext } from '../ui'
 import { PlanSetup, type PlannedSetup } from './PlanSetup'
 import { PlannedBoard } from './PlannedBoard'
 import { PrepSheet } from './PrepSheet'
+import { buildPrepSheetContent } from './prepSheetBlocks'
 import { SeriesBoard } from './SeriesBoard'
 import { SeriesPicker } from './SeriesPicker'
 import { championMap, draft as fixtureDraft, model, picks, playerMap, playerRole, teamMap } from './boardFixture'
@@ -147,7 +148,17 @@ function prepPlan() {
       threatFromOpponent: 0.3126,
       threatFromOwn: 0.2362,
       leverage: 0.0764,
-      opponentHits: [{ playerId: 'p6', playerName: 'Player Six', probability: 0.3126 }],
+      opponentHits: [
+        { playerId: 'p7', playerName: 'Player Seven', probability: 0.08 },
+        { playerId: 'p6', playerName: 'Player Six', probability: 0.3126 },
+      ],
+      ownHits: [],
+    }, {
+      championId: 'c8',
+      threatFromOpponent: 0.25,
+      threatFromOwn: 0.21,
+      leverage: 0.04,
+      opponentHits: [],
       ownHits: [],
     }],
     denial: [{
@@ -157,7 +168,10 @@ function prepPlan() {
       ownProbability: 0.42,
       gamesPlayed: 4,
       threatFromOpponent: 0.27,
-      opponentHits: [{ playerId: 'p6', playerName: 'Player Six', probability: 0.27 }],
+      opponentHits: [
+        { playerId: 'p7', playerName: 'Player Seven', probability: 0.1 },
+        { playerId: 'p6', playerName: 'Player Six', probability: 0.27 },
+      ],
     }],
   })
   return plan
@@ -190,10 +204,25 @@ function prepSheet(plan = prepPlan(), tendencies = tendenciesFixture) {
     plan,
     gameNumber: 3,
     teamId: 'tA',
-    asOf: setup.asOf,
+    playerMap,
+    plannedAsOf: setup.asOf,
     tendencies,
     onClose: () => {},
   }))
+}
+
+function prepSheetText(plan = prepPlan(), tendencies = tendenciesFixture) {
+  return buildPrepSheetContent({
+    draft: fixtureDraft,
+    plan,
+    gameNumber: 3,
+    teamId: 'tA',
+    playerMap,
+    plannedAsOf: setup.asOf,
+    tendencies,
+    teamNames: new Map([...teamMap].map(([id, team]) => [id, team.name])),
+    championNames: new Map([...championMap].map(([id, champion]) => [id, champion.name])),
+  }).text
 }
 
 describe('Planning setup and route', () => {
@@ -312,17 +341,25 @@ describe('Planned board', () => {
 
     for (const heading of [
       'Test',
-      'Burned champions by game',
-      'Team Beta player forecasts',
+      'Burned so far',
+      'Lane by lane',
       'Bans to consider for Team Alpha',
       'Picks that also deny',
       'Team Beta habits',
     ]) expect(text).toContain(heading)
-    expect(text).toContain('Game 1: Team Alpha — Champion Three')
-    expect(text).toContain('Team Beta — Champion Four')
-    expect(text).toContain('Player Six (top):')
+    expect(text).toContain('Game 1: Team Alpha: Champion Three')
+    expect(text).toContain('Team Beta: Champion Four')
+    expect(text).toContain('Team Beta, Player Six:')
     expect(text).toContain('Champion Six +7 points')
     expect(text).toContain('Phase 1 bans (12 games): Champion Five 6 of 12')
+    expect(text).toContain('Team Beta 31% (Player Six) vs Team Alpha 24%')
+    expect(text).toContain('Champion Eight +4 points: Team Beta 25% vs Team Alpha 21%')
+    expect(text).not.toContain('no player reaches 5%')
+    expect(text).toContain('denies Team Beta 27% (Player Six)')
+    expect(container.querySelector('.rail')?.textContent).toContain('Team Beta 31% (Player Six), your side 24%')
+    expect(container.querySelector('.rail')?.textContent).toContain('Team Beta 25%, your side 21%')
+    expect(container.querySelector('.rail')?.textContent).not.toContain('no player reaches 5%')
+    expect(container.querySelector('.rail')?.textContent).toContain('denies Team Beta 27% (Player Six)')
     const habits = [...container.querySelectorAll<HTMLElement>('.prep-sheet-block')]
       .find(block => block.querySelector('h2')?.textContent === 'Team Beta habits')!
     expect(habits.querySelector('p')?.textContent).toBe('12 games, 2024-12-01–2025-01-20')
@@ -342,9 +379,14 @@ describe('Planned board', () => {
 
     expect(writeText).toHaveBeenCalledOnce()
     const copied = writeText.mock.calls[0]?.[0] ?? ''
+    expect(copied).toBe(prepSheetText())
     expect(copied).toContain('Team Beta habits\n12 games, 2024-12-01–2025-01-20')
     expect(copied).not.toMatch(/\b(valid|skipped|window)\b/iu)
-    expect(copied).toContain('Bans to consider for Team Alpha\nChampion Six +7 points')
+    expect(copied).toContain('Bans to consider for Team Alpha\nChampion Six +7 points: Team Beta 31% (Player Six) vs Team Alpha 24%')
+    expect(copied).toContain('First pick when acting first (7 games): Champion Seven 3 of 7')
+    expect(copied).toContain('First pick when acting second (5 games): Champion Eight 2 of 5')
+    expect(copied).toContain('\nTop\n')
+    expect(copied).not.toContain('no player reaches 5%')
     expect(container.textContent).toContain('Prep sheet copied.')
   })
 
@@ -373,7 +415,11 @@ describe('Planned board', () => {
       await Promise.resolve()
     })
 
-    expect(window.getSelection()?.toString()).toContain('Champion Six +7 points')
+    const selection = window.getSelection()
+    expect(selection?.toString()).toBe(prepSheetText())
+    expect(selection?.toString()).toContain('Champion Six +7 points: Team Beta 31% (Player Six) vs Team Alpha 24%')
+    const anchor = selection?.anchorNode
+    expect(anchor instanceof HTMLPreElement || anchor?.parentElement?.tagName === 'PRE').toBe(true)
     expect(container.textContent).toContain('Prep sheet selected. Copy it with your keyboard.')
   })
 

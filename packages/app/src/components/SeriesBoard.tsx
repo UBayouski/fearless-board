@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { DraftActionInput, GameDraft, GamePlanPlayer, PlannedGameInput, PlayerRef, SeriesDraft, TeamTendencies, WrittenNote } from '@fearless-board/shared'
-import { DRAFT_ORDER, conditionLikelihoods, seriesOutlook } from '@fearless-board/shared'
+import { DRAFT_ORDER, conditionLikelihoods } from '@fearless-board/shared'
 import { draftReducer, actingTeam, liveGamePlan, firstTeamOfGame, type DraftSession, type DraftEvent, type DraftContext } from '@fearless-board/shared'
 import type { PlanFor } from '../data'
-import { PLANNING_PICKS, useUi } from '../ui'
+import { burnedSharesFor, PLANNING_PICKS, useUi } from '../ui'
 import { BurnTrack, Scoreboard, type BoardView } from './Header'
 import { Board, DraftLane, PlanningLane, ResultLane, TableLane, type RevealedPick, type Row } from './Lanes'
 import { Rail } from './Rail'
@@ -206,10 +206,7 @@ export function SeriesBoard({
 
   // Share of each player's usual picks that is burned, from the forecast before the draft
   const burnedShares = useMemo(() => {
-    const shares = new Map<string, number>()
-    if (!plan) return shares
-    for (const team of seriesOutlook(plan).teams) for (const p of team.players) shares.set(p.playerId, p.burnedShare)
-    return shares
+    return plan ? burnedSharesFor(plan) : new Map<string, number>()
   }, [plan])
 
   const view: BoardView = revealed ? 'reveal' : draftMode ? 'draft' : 'planning'
@@ -473,11 +470,12 @@ export function SeriesBoard({
       {prepSheetOpen && plannedAsOf && (
         <PrepSheet
           draft={draft}
-          plan={usedPlan}
+          plan={plan}
           gameNumber={gameNumber}
           teamId={railTeam}
-          asOf={plannedAsOf}
-          tendencies={plannedTendencies}
+          playerMap={playerMap}
+          plannedAsOf={plannedAsOf}
+          tendencies={planned ? plannedTendencies : draft.tendencies ?? {}}
           onClose={() => setPrepSheetOpen(false)}
         />
       )}

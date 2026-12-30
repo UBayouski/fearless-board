@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
-import type { GamePlan, SeriesDraft, TeamTendencies } from '@fearless-board/shared'
+import type { GamePlan, PlayerRef, SeriesDraft, TeamTendencies } from '@fearless-board/shared'
 import { useUi } from '../ui'
-import { buildPrepSheetBlocks } from './prepSheetBlocks'
+import { buildPrepSheetContent } from './prepSheetBlocks'
 import './PrepSheet.css'
 
 export function PrepSheet({
@@ -9,7 +9,8 @@ export function PrepSheet({
   plan,
   gameNumber,
   teamId,
-  asOf,
+  playerMap,
+  plannedAsOf,
   tendencies,
   onClose,
 }: {
@@ -17,24 +18,26 @@ export function PrepSheet({
   plan: GamePlan
   gameNumber: number
   teamId: string
-  asOf: string
+  playerMap: ReadonlyMap<string, PlayerRef>
+  plannedAsOf?: string
   tendencies: Record<string, TeamTendencies>
   onClose: () => void
 }) {
   const { teamMap, championMap } = useUi()
   const [copyStatus, setCopyStatus] = useState('')
-  const content = useRef<HTMLElement>(null)
-  const blocks = buildPrepSheetBlocks({
+  const fallbackText = useRef<HTMLPreElement>(null)
+  const content = buildPrepSheetContent({
     draft,
     plan,
     gameNumber,
     teamId,
-    asOf,
+    playerMap,
+    plannedAsOf,
     tendencies,
     teamNames: new Map([...teamMap].map(([id, team]) => [id, team.name])),
     championNames: new Map([...championMap].map(([id, champion]) => [id, champion.name])),
   })
-  const text = blocks.map(block => [block.title, ...block.lines].join('\n')).join('\n\n')
+  const { sections, text } = content
 
   const copyText = async () => {
     try {
@@ -48,9 +51,9 @@ export function PrepSheet({
       // Copy via selection when clipboard permission is unavailable.
     }
     const selection = window.getSelection()
-    if (content.current && selection) {
+    if (fallbackText.current && selection) {
       const range = document.createRange()
-      range.selectNodeContents(content.current)
+      range.selectNodeContents(fallbackText.current)
       selection.removeAllRanges()
       selection.addRange(range)
     }
@@ -66,16 +69,17 @@ export function PrepSheet({
           <button type="button" className="ghost" onClick={onClose}>Close prep sheet</button>
           <span role="status" aria-live="polite">{copyStatus}</span>
         </div>
-        <article className="prep-sheet-content" ref={content}>
+        <article className="prep-sheet-content">
           <div className="prep-sheet-grid">
-            {blocks.map((block, index) => (
+            {sections.map((block, index) => (
               <section key={block.id} className={`prep-sheet-block${index === 0 ? ' prep-sheet-title' : ''}`}>
-                <h2>{block.title}</h2>
+                {block.title && <h2>{block.title}</h2>}
                 {block.lines.map((line, lineIndex) => <p key={`${block.id}-${lineIndex}`}>{line}</p>)}
               </section>
             ))}
           </div>
         </article>
+        <pre className="sr" ref={fallbackText}>{text}</pre>
       </section>
     </div>
   )

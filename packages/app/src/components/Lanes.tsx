@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { GamePlan, GamePlanPlayer, PickLikelihood, Role } from '@fearless-board/shared'
-import { PLANNING_PICKS, pctText, ROLES, useUi } from '../ui'
+import { playedSet, PLANNING_PICKS, pctText, ROLES, useUi } from '../ui'
 import { ChampIcon, ChampName } from './ChampIcon'
 import { ChampionSearch } from './ChampionSearch'
 
@@ -120,8 +120,6 @@ function Who({ player, burnedShare, meter = true }: { player: GamePlanPlayer; bu
     </>
   )
 }
-
-const playedSet = (player: GamePlanPlayer) => new Set([...player.pool.credible, ...player.pool.burned].map(e => e.championId))
 
 /** Planning: five ranked picks, sized by likelihood, and the burned champions folded behind their count. */
 export function PlanningLane({ player, side, burnedShare, burnedByGame }: {

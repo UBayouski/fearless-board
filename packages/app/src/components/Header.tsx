@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef } from 'react'
 import type { GameDraft, PlayerRef, SeriesDraft } from '@fearless-board/shared'
-import { capitalise, useUi } from '../ui'
+import { capitalise, scoreboardDetails, useUi } from '../ui'
 import { ChampIcon, ChampName } from './ChampIcon'
 import { picksByTeamInRoleOrder } from './gamePicks'
 
@@ -21,7 +21,7 @@ export function Scoreboard({ draft, gameNumber, revealed }: { draft: SeriesDraft
   const state = revealed && game?.winnerTeamId
     ? `${name(game.winnerTeamId)} won ${decided ? 'the series' : 'this game'}`
     : 'Score before the draft'
-  const details = [draft.event.replace(' - ', ' '), draft.stage.toLowerCase()].filter(Boolean)
+  const details = scoreboardDetails(draft)
   const side = (teamId: string) => (game?.sides.blue === teamId ? 'blue' : game?.sides.red === teamId ? 'red' : null)
   const team = (teamId: string) => {
     const s = side(teamId)
