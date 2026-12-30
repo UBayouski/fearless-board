@@ -24,7 +24,7 @@ Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2 (L
 
 **Plan a new series.** In the series list, choose two teams, five players by role and best of 3 or 5. The board works before any game is played; each practice draft can be recorded as the next game, burning its champions. The plan is a shareable link kept in the browser, and opens on Cloud9 Kia against its latest opponent.
 
-**Prep sheet.** Open a printable sheet with burned champions by game, the opponent's forecasts, bans to consider, picks that also deny and opponent habits. "Copy as text" gives the same information for a team chat.
+**Prep sheet.** Open a printable one-page sheet with burned champions by game, the opponent's forecasts, bans to consider, picks that also deny and opponent habits. "Copy as text" gives the same information for a team chat.
 
 Light and dark themes, champion icons or names only, and a layout that works from a phone to a wide screen.
 
@@ -206,7 +206,7 @@ Then run `pnpm data:notes`. Use `--limit N` to cap new API calls or `--series <i
 
 ## How it was built
 
-The project was built in WebStorm. Each feature started as a written brief in [`docs/`](docs/), which was run through Junie in JetBrains Air. Every run was then reviewed: type check, tests, lint, builds, WebStorm inspections, an independent recomputation of the reported numbers, and a click-through of the real page. Reviews also broke the code under new tests on purpose to confirm that the tests fail. The model rework's ship rules were written before the experiments ran. Faults were fixed in the code or written back into the brief. The final redesign ([`docs/redesign.md`](docs/redesign.md)) was built directly from a mockup agreed first.
+The project was built in WebStorm. Each feature started as a written brief in [`docs/`](docs/), which was run through Junie in JetBrains Air. Every run was then reviewed: type check, tests, lint, builds, WebStorm inspections, an independent recomputation of the reported numbers, and a click-through of the real page. Reviews also broke the code under new tests on purpose to confirm that the tests fail. The model rework's ship rules were written before the experiments ran. Faults were fixed in the code or written back into the brief. The final redesign ([`docs/redesign.md`](docs/redesign.md)) was built directly from a mockup agreed first. The full workflow, with what the reviews caught, is in [`AI_SHOWCASE.md`](AI_SHOWCASE.md).
 
 ## Licence and notices
 
