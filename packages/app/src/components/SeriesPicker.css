@@ -64,6 +64,7 @@
 
 /* Featured or all series */
 .picker-scope { margin-bottom: 0.5rem; }
+.series-picker > .ghost + .picker-scope { margin-top: 10px; }
 .picker-scope .seg { display: flex; }
 .picker-scope .seg button { flex: 1; min-height: 44px; }
 .picker-scope .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }

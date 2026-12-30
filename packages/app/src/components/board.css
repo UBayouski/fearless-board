@@ -308,7 +308,8 @@ details.more p b { color: var(--ink); }
 .strip .champ-search { flex: 0 1 280px; }
 
 /* Rows in the side column that act: a ban on a ban turn, a pick cost for a denial pick */
-button.opt { cursor: pointer; min-height: 44px; border-radius: 0; }
+button.opt { position: relative; cursor: pointer; min-height: 44px; width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; border-top: 1px solid transparent; border-radius: var(--radius); }
+button.opt:not(:first-of-type)::before { position: absolute; top: 0; right: 8px; left: 8px; height: 1px; background: var(--line); content: ''; pointer-events: none; }
 button.opt:hover { background: var(--sunk); }
 .rail .hint { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
 .rail details.fold > summary { min-height: 32px; display: list-item; padding: 6px 0; }
