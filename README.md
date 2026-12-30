@@ -20,6 +20,12 @@ Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2 (L
 
 ![Reveal: the real picks and where the forecast ranked them](docs/img/reveal.png)
 
+**Opponent habits.** A folded "{Opponent} habits" section in the side column counts only series that ended before the one on screen. It shows repeated bans in phases 1 and 2, first picks when the opponent acts first or second, and game 1, game 2 and games 3–5 summaries of top bans, top first picks and picks new to the player. Burned champions are struck through.
+
+**Plan a new series.** In the series list, choose two teams, five players by role and best of 3 or 5. The board works before any game is played; each practice draft can be recorded as the next game, burning its champions. The plan is a shareable link kept in the browser, and opens on Cloud9 Kia against its latest opponent.
+
+**Prep sheet.** Open a printable sheet with burned champions by game, the opponent's forecasts, bans to consider, picks that also deny and opponent habits. "Copy as text" gives the same information for a team chat.
+
 Light and dark themes, champion icons or names only, and a layout that works from a phone to a wide screen.
 
 ## Results in brief
@@ -31,6 +37,10 @@ Measured on 2026 games with a model trained on earlier games. Details and limits
 | Is the real pick among the model's five likeliest? (games 2 and later, 2,460 picks) | 62.6%, against 50.1% for ranking by games played |
 | The same during a draft, once earlier bans and picks are removed (4,500 picks) | 74.4%, against 62.9% before the draft |
 | Is the real ban among the eight suggested? (4,499 bans) | 26.6%, against 21.1% for the most-picked champions of the last 45 days |
+| Is a real second-phase ban among the eight suggested? (all games, 1,799 bans) | 51.1%, against 20.7% for the same list before the draft |
+| Is the real pick among the model's ten likeliest? (games 2 and later, 2,460 picks) | 84.3%, against 83.1% for role popularity; +1.18 points (95% interval +0.29 to +2.05) |
+
+On the same 2,460 games 2+ picks, the model ties role popularity at top five: 62.6% against 62.1%; the paired interval includes zero.
 
 The ban list is a list of bans to consider, not a prediction: about three of four real bans fall outside it. The burned share of a player's pool describes the pool; in this data it does not predict who wins.
 
@@ -56,6 +66,8 @@ pnpm data:demo     # build the 20-series demo data from the full output
 pnpm build:demo    # 20-series demo build
 pnpm data:notes    # generate pre-game notes (needs a Gemini API key)
 pnpm check:data    # verify that no data file is tracked or staged
+pnpm eval:model    # evaluate model baselines, bootstrap intervals and calibration (about 20–30 minutes)
+pnpm check:model:shipped # fail if the shipped model's weights change
 ```
 
 ## Match data
@@ -101,7 +113,7 @@ pnpm data:demo && pnpm build:demo   # 20-series demo build
 
 ```
 packages/
-  shared/     types, Fearless Draft rules, the pick model, draft logic, the note check
+  shared/     types, Fearless Draft rules, the pick model, draft logic, note checks, habits and planning
   pipeline/   Node scripts: read the match data, train and test the model, write the aggregates
   app/        React + Vite site that loads the aggregates
 scripts/      guards: no licensed data in git, and the checks on the demo build
@@ -132,6 +144,8 @@ Calibration (predicted against actual pick rate):
 | 10–20% | 14.0% | 13.6% |
 | 20%+ | 25.5% | 20.1% |
 
+**Against a harder baseline.** Role popularity ranks champions by their 45-day popularity in the player's role. The comparison with the model uses a paired series bootstrap (2,000 draws, seed 20261229). On 2,460 picks across 138 series from 2026 games 2 and later using the published pre-2026 fit, the top-five difference was +0.49 points (95% interval −0.60 to +1.48) and top ten was +1.18 (+0.29 to +2.05). In the walk-forward test, each month of 2026 was trained only on earlier months; on 2,401 games 2+ picks across 138 series, the top-five difference was +0.04 points (−1.20 to +1.23) and top ten was +1.33 (+0.35 to +2.30). A candidate with two additional features reached 63.2% top five on those 2,401 picks, but its top-five 95% interval against role popularity (−0.23 to +2.19) includes zero; its 30–40% calibration bin predicted 33.7% and observed 22.4% across 241 predictions, so it failed the ship rules and the shipped model is unchanged. The full rules and results are in [the model rework brief](docs/model-rework.md).
+
 Limits: professional games in this dataset only; roles are derived from end-of-game state, not from official data; the bans of the current game are not used before the draft because they are not known then.
 
 **Bans to consider.** Available champions are ranked by how much the opposing team wants them minus how much the own team wants them. The threat of a champion from a team is `1 − ∏(1 − P(player picks c))` over its five players. A ban is listed when the gap is more than two points. **Picks that also deny** are champions an own-team player has played before and has among their ten likeliest picks, sorted by the opponent's threat: picking one both uses it and removes it from the opponent for the rest of the series.
@@ -157,8 +171,10 @@ Second-phase bans:
 
 | Group | Bans | Conditioned leverage top 8 | Unconditioned top 8 |
 |---|---|---|---|
-| All games | 1,799 | 27.3% | 20.7% |
-| Games 2+ | 983 | 26.3% | 20.3% |
+| All games | 1,799 | 51.1% | 20.7% |
+| Games 2+ | 983 | 50.9% | 20.3% |
+
+The backtest removes players who have already picked because their roles are filled.
 
 Limit: the backtest ranks champions for the player who actually picked; during a real draft the board does not know which role a team fills next, so all open players' lists are shown.
 
@@ -175,6 +191,8 @@ Backtest on 2026 games (players with 20 or more earlier games):
 
 Projection of the coming game's burn (3,848 player-games): mean predicted 21.6%, mean actual 21.8%; mean absolute error 8.1 points against 8.8 for a constant.
 
+**Opponent habits.** Habits are counted from strictly earlier series only, so a board never uses its own future. The aggregation is in [`packages/shared/src/tendencies.ts`](packages/shared/src/tendencies.ts).
+
 **Written note.** A short pre-game note for each team, in the side column. It is generated in the pipeline by a Gemini model from the board's own figures and checked before it is stored: every champion name and percentage must appear in the facts it was given, the headline must be a fact about a pool and not the score, and predictions of a winner are rejected. The note restates the board's figures and adds no judgement of its own. The API key never reaches the app. Notes exist only where there is enough player history, so early series have none.
 
 To generate notes, create a `.env` file in the project root:
@@ -188,7 +206,7 @@ Then run `pnpm data:notes`. Use `--limit N` to cap new API calls or `--series <i
 
 ## How it was built
 
-The project was built in WebStorm. Each feature started as a written brief in [`docs/`](docs/), which was run through Junie in JetBrains Air. Every run was then reviewed: type check, tests, lint, builds, WebStorm inspections, an independent recomputation of the reported numbers, and a click-through of the real page. Faults were fixed in the code or written back into the brief. The final redesign ([`docs/redesign.md`](docs/redesign.md)) was built directly from a mockup agreed first.
+The project was built in WebStorm. Each feature started as a written brief in [`docs/`](docs/), which was run through Junie in JetBrains Air. Every run was then reviewed: type check, tests, lint, builds, WebStorm inspections, an independent recomputation of the reported numbers, and a click-through of the real page. Reviews also broke the code under new tests on purpose to confirm that the tests fail. The model rework's ship rules were written before the experiments ran. Faults were fixed in the code or written back into the brief. The final redesign ([`docs/redesign.md`](docs/redesign.md)) was built directly from a mockup agreed first.
 
 ## Licence and notices
 
